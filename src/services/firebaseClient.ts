@@ -37,7 +37,6 @@ import {
 } from '../utils/irbHelpers';
 
 export const WORKSPACE_SCOPES = [
-  'https://www.googleapis.com/auth/gmail.send',
   'https://www.googleapis.com/auth/drive.file',
 ];
 
@@ -187,7 +186,7 @@ export function mapAuthError(err: unknown): { message: string } {
   }
 }
 
-// --- PI Authentication (Single Unified Google Sign-In + Workspace Scopes) ---
+// --- PI Authentication (Standard Google Sign-In — Works for ALL PIs without OAuth verification blocks) ---
 export function subscribePIAuth(callback: (user: User | null) => void) {
   return onAuthStateChanged(piAuth, (user) => {
     if (!user) {
@@ -197,51 +196,32 @@ export function subscribePIAuth(callback: (user: User | null) => void) {
   });
 }
 
-function buildGoogleWorkspaceProvider(options?: {
-  selectAccount?: boolean;
-  loginHint?: string | null;
-}) {
-  const provider = new GoogleAuthProvider();
-  WORKSPACE_SCOPES.forEach((scope) => provider.addScope(scope));
-  const customParams: Record<string, string> = {};
-  if (options?.selectAccount) {
-    customParams.prompt = 'select_account';
-  }
-  if (options?.loginHint) {
-    customParams.login_hint = options.loginHint;
-  }
-  if (Object.keys(customParams).length > 0) {
-    provider.setCustomParameters(customParams);
-  }
-  return provider;
-}
-
 export async function loginPIWithGoogleAccount(): Promise<User> {
-  const provider = buildGoogleWorkspaceProvider({ selectAccount: true });
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
   const credentialResult = await signInWithPopup(piAuth, provider);
-  const oauthCredential = GoogleAuthProvider.credentialFromResult(credentialResult);
-  cachedWorkspaceAccessToken = oauthCredential?.accessToken ?? null;
-  notifyWorkspaceTokenChange();
   return credentialResult.user;
 }
 
 /**
- * Refreshes the in-memory Gmail & Drive OAuth access token for the already signed-in PI
- * (only needed after a full page reload or 1-hour token expiration).
+ * Optional Google Drive backup authorization (only invoked if the PI explicitly connects Google Drive backup).
  */
 export async function refreshWorkspaceAccessToken(): Promise<{
   user: User;
   accessToken: string;
 }> {
   const currentEmail = piAuth.currentUser?.email ?? null;
-  const provider = buildGoogleWorkspaceProvider({
-    selectAccount: !currentEmail,
-    loginHint: currentEmail,
-  });
+  const provider = new GoogleAuthProvider();
+  WORKSPACE_SCOPES.forEach((scope) => provider.addScope(scope));
+  if (currentEmail) {
+    provider.setCustomParameters({ login_hint: currentEmail });
+  } else {
+    provider.setCustomParameters({ prompt: 'select_account' });
+  }
   const credentialResult = await signInWithPopup(piAuth, provider);
   const oauthCredential = GoogleAuthProvider.credentialFromResult(credentialResult);
   if (!oauthCredential?.accessToken) {
-    throw new Error('Could not refresh Gmail & Drive permission. Please try again.');
+    throw new Error('Could not authorize Google Drive backup. Please try again.');
   }
   cachedWorkspaceAccessToken = oauthCredential.accessToken;
   notifyWorkspaceTokenChange();

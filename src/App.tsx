@@ -210,15 +210,15 @@ export default function App() {
       const result = await refreshWorkspaceAccessToken();
       pushToast(
         'success',
-        'Gmail & Google Drive ready',
-        `Session refreshed for ${result.user.email || result.user.displayName || 'your Google account'}.`
+        'Google Drive connected',
+        `Drive backup active for ${result.user.email || result.user.displayName || 'your Google account'}.`
       );
     } catch (err) {
       const msg =
         err instanceof Error
           ? err.message
-          : 'Could not refresh Gmail & Drive permission.';
-      pushToast('error', 'Reconnect unsuccessful', msg);
+          : 'Could not connect Google Drive backup.';
+      pushToast('error', 'Google Drive connection unsuccessful', msg);
     } finally {
       setIsRefreshingWorkspace(false);
     }
@@ -544,12 +544,12 @@ export default function App() {
               {isGoogleConnected ? (
                 <>
                   <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-                  <span>Gmail &amp; Drive Active</span>
+                  <span>Drive Connected</span>
                 </>
               ) : (
                 <>
                   <Cloud className="h-4 w-4 text-slate-500" aria-hidden="true" />
-                  <span>Drive &amp; CSV Sync</span>
+                  <span>Backup &amp; CSV</span>
                 </>
               )}
             </button>
@@ -816,16 +816,12 @@ export default function App() {
         onDelete={(id) => void handleDeleteProject(id)}
       />
 
-      {/* Gmail Reminder Confirmation Modal */}
+      {/* IRB Reminder Email Modal (No Extra Sign-In Required) */}
       <ReminderEmailModal
         isOpen={Boolean(reminderTarget && activeReminderProject)}
         project={activeReminderProject}
         milestone={reminderTarget?.milestone ?? null}
         defaultCcEmail={piProfile.piEmail || null}
-        isGoogleConnected={isGoogleConnected}
-        googleEmail={piUser.email ?? null}
-        isSigningIn={isRefreshingWorkspace}
-        onGoogleSignIn={handleRefreshWorkspaceAccess}
         onClose={() => setReminderTarget(null)}
         onMarkSent={(pid, m, sentTo) => void handleMarkReminderSent(pid, m, sentTo)}
         onResetSent={(pid, m) => void handleResetReminderSent(pid, m)}

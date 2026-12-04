@@ -259,13 +259,13 @@ export function SyncBackupModal({
 
         {/* Body */}
         <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
-          {/* 1. Google Workspace (Gmail + Drive) */}
+          {/* 1. Optional Google Drive Backup */}
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <HardDrive className="h-4 w-4 text-indigo-600" aria-hidden="true" />
                 <h3 className="text-sm font-bold text-slate-900">
-                  Google Workspace (Gmail &amp; Google Drive)
+                  Google Drive Backup (Optional)
                 </h3>
               </div>
             </div>
@@ -274,18 +274,18 @@ export function SyncBackupModal({
               <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="text-xs leading-relaxed text-slate-600">
                   <p className="font-semibold text-slate-900">
-                    Refresh Google Drive &amp; Gmail access for{' '}
-                    {googleEmail || 'your Google account'}
+                    Connect Google Drive to back up {DRIVE_BACKUP_FILENAME}
                   </p>
                   <p className="mt-0.5">
-                    For security, temporary Drive and Gmail permissions reset when the
-                    browser tab reloads. Reconnect once to save or load your Drive backup.
+                    Your projects already save automatically to your private workspace,
+                    and CSV Export/Import works without extra permissions. Connect Drive
+                    if you also want a JSON copy in your Google Drive.
                   </p>
                 </div>
                 <GoogleSignInButton
                   onClick={onGoogleSignIn}
                   disabled={isSigningIn}
-                  label={isSigningIn ? 'Reconnecting...' : 'Reconnect Gmail & Drive'}
+                  label={isSigningIn ? 'Connecting...' : 'Connect Google Drive'}
                   className="shrink-0"
                 />
               </div>

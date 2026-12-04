@@ -14,13 +14,6 @@ const EMAIL_REGEX =
   /^[^\s@<>()[\]\\,;:"\r\n]+@[^\s@<>()[\]\\,;:"\r\n]+\.[^\s@<>()[\]\\,;:"\r\n]+$/;
 const DRIVE_FILE_ID_REGEX = /^[a-zA-Z0-9_-]{10,128}$/;
 
-/**
- * Strip CR/LF control characters to prevent MIME header injection.
- */
-function sanitizeHeaderValue(value: string): string {
-  return value.replace(/[\r\n]+/g, ' ').trim();
-}
-
 function validateAndSanitizeEmail(raw: string): string {
   if (/[\r\n]/.test(raw)) {
     throw new Error('Email address contains invalid line breaks.');
@@ -51,100 +44,11 @@ function validateDriveFileId(fileId: string): string {
   return encodeURIComponent(trimmed);
 }
 
-/**
- * UTF-8 safe Base64URL encoding for Gmail API raw MIME payloads.
- */
-function encodeBase64Url(str: string): string {
-  const bytes = new TextEncoder().encode(str);
-  let binary = '';
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function encodeRfc2047Subject(subject: string): string {
-  const safeSubject = sanitizeHeaderValue(subject);
-  if (/^[\x20-\x7E]*$/.test(safeSubject)) {
-    return safeSubject;
-  }
-  const bytes = new TextEncoder().encode(safeSubject);
-  let binary = '';
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return `=?UTF-8?B?${btoa(binary)}?=`;
-}
-
-export interface SendGmailPayload {
-  to: string;
-  cc?: string;
-  subject: string;
-  body: string;
-}
-
-export async function sendGmailReminder(
-  payload: SendGmailPayload
-): Promise<{ id: string }> {
-  const token = getWorkspaceAccessToken();
-  if (!token) {
-    throw new Error(
-      'Your Gmail session needs a quick refresh after reloading the page. Click "Reconnect Gmail & Drive" below to continue.'
-    );
-  }
-
-  const safeTo = validateAndSanitizeEmail(payload.to);
-  const safeCcList =
-    payload.cc && payload.cc.trim() ? parseAndValidateEmailList(payload.cc) : [];
-  const safeSubject = encodeRfc2047Subject(payload.subject);
-  if (!safeSubject) {
-    throw new Error('Email subject cannot be empty.');
-  }
-
-  const headers = [
-    `To: ${safeTo}`,
-    ...(safeCcList.length > 0 ? [`Cc: ${safeCcList.join(', ')}`] : []),
-    `Subject: ${safeSubject}`,
-    'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset="UTF-8"',
-    'Content-Transfer-Encoding: 8bit',
-  ];
-
-  const mimeMessage = `${headers.join('\r\n')}\r\n\r\n${payload.body}`;
-  const raw = encodeBase64Url(mimeMessage);
-
-  const response = await fetch(
-    'https://gmail.googleapis.com/gmail/v1/users/me/messages/send',
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ raw }),
-    }
-  );
-
-  if (response.status === 401 || response.status === 403) {
-    clearWorkspaceAccessToken();
-    throw new Error(
-      'Your Gmail permission expired or was not granted. Click "Reconnect Gmail & Drive" below to refresh access.'
-    );
-  }
-
-  if (!response.ok) {
-    throw new Error(`Gmail request failed (${response.status} ${response.statusText}).`);
-  }
-
-  const data = (await response.json()) as { id: string };
-  return data;
-}
-
 export async function findDriveBackupFile(): Promise<DriveBackupMetadata | null> {
   const token = getWorkspaceAccessToken();
   if (!token) {
     throw new Error(
-      'Your Google Drive session needs a quick refresh after reloading the page. Click "Reconnect Gmail & Drive" to continue.'
+      'Click "Connect Google Drive" to check or manage your Drive backup file.'
     );
   }
 
@@ -165,7 +69,7 @@ export async function findDriveBackupFile(): Promise<DriveBackupMetadata | null>
   if (response.status === 401 || response.status === 403) {
     clearWorkspaceAccessToken();
     throw new Error(
-      'Your Google Drive permission expired or was not granted. Click "Reconnect Gmail & Drive" to refresh access.'
+      'Your Google Drive permission expired or was not granted. Click "Connect Google Drive" to try again.'
     );
   }
 
@@ -197,9 +101,7 @@ export async function saveProjectsToDrive(
 ): Promise<DriveBackupMetadata> {
   const token = getWorkspaceAccessToken();
   if (!token) {
-    throw new Error(
-      'Your Google Drive session needs a quick refresh. Click "Reconnect Gmail & Drive" to continue.'
-    );
+    throw new Error('Click "Connect Google Drive" before saving a backup.');
   }
 
   const boundary = '-------irb_portfolio_multipart_boundary_2026';
@@ -247,7 +149,7 @@ export async function saveProjectsToDrive(
   if (response.status === 401 || response.status === 403) {
     clearWorkspaceAccessToken();
     throw new Error(
-      'Your Google Drive permission expired or was not granted. Click "Reconnect Gmail & Drive" to refresh access.'
+      'Your Google Drive permission expired or was not granted. Click "Connect Google Drive" to try again.'
     );
   }
 
@@ -281,9 +183,7 @@ export async function loadProjectsFromDrive(
 }> {
   const token = getWorkspaceAccessToken();
   if (!token) {
-    throw new Error(
-      'Your Google Drive session needs a quick refresh. Click "Reconnect Gmail & Drive" to continue.'
-    );
+    throw new Error('Click "Connect Google Drive" before loading a backup.');
   }
 
   const safeFileId = validateDriveFileId(fileId);
@@ -299,7 +199,7 @@ export async function loadProjectsFromDrive(
   if (response.status === 401 || response.status === 403) {
     clearWorkspaceAccessToken();
     throw new Error(
-      'Your Google Drive permission expired or was not granted. Click "Reconnect Gmail & Drive" to refresh access.'
+      'Your Google Drive permission expired or was not granted. Click "Connect Google Drive" to try again.'
     );
   }
 

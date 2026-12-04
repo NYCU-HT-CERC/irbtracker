@@ -232,7 +232,7 @@ export function PIAuthPortal({
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <Mail className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
-                    6 / 3 / 1.5 M Gmail Alerts
+                    6 / 3 / 1.5 M Email Alerts
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <HardDrive className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
@@ -386,7 +386,7 @@ export function PIAuthPortal({
                       6-, 3-, and 1.5-Month (6-Week) Renewal Alerts:
                     </strong>{' '}
                     I authorize tracking renewal timelines and preparing advance
-                    reminder emails (sent via Gmail only after explicit confirmation).
+                    reminder emails for responsible study personnel.
                   </span>
                 </label>
 
