@@ -79,6 +79,8 @@ export function ProjectFormModal({
       setReminders({
         '6m': { ...editingProject.reminders['6m'] },
         '3m': { ...editingProject.reminders['3m'] },
+        '2m': { ...editingProject.reminders['2m'] },
+        '1_5m': { ...editingProject.reminders['1_5m'] },
         '1m': { ...editingProject.reminders['1m'] },
       });
     } else {

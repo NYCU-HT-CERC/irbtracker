@@ -43,10 +43,12 @@ service cloud.firestore {
 
     function isValidRemindersMap(reminders) {
       return reminders is map
-        && reminders.keys().hasAll(['6m', '3m', '1m'])
-        && reminders.keys().hasOnly(['6m', '3m', '1m'])
+        && reminders.keys().hasAll(['6m', '3m', '2m', '1_5m', '1m'])
+        && reminders.keys().hasOnly(['6m', '3m', '2m', '1_5m', '1m'])
         && isValidReminderRecord(reminders['6m'])
         && isValidReminderRecord(reminders['3m'])
+        && isValidReminderRecord(reminders['2m'])
+        && isValidReminderRecord(reminders['1_5m'])
         && isValidReminderRecord(reminders['1m']);
     }
 

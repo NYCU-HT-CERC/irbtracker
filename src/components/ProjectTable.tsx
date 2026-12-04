@@ -31,7 +31,9 @@ interface ProjectTableProps {
 
 const MILESTONE_LABEL_STYLE: Record<ReminderMilestone, string> = {
   '6m': 'text-amber-700',
-  '3m': 'text-orange-700',
+  '3m': 'text-amber-800',
+  '2m': 'text-orange-700',
+  '1_5m': 'text-rose-700',
   '1m': 'text-red-700',
 };
 
@@ -195,7 +197,7 @@ export function ProjectTable({
                     </span>
                   </td>
 
-                  {/* RESPONSIBLE */}
+                  {/* ASSISTANT */}
                   <td className="w-[1%] px-3 py-4 align-middle whitespace-nowrap">
                     <p
                       className="max-w-[165px] truncate text-sm font-medium text-slate-900"
@@ -250,7 +252,7 @@ export function ProjectTable({
                     )}
                   </td>
 
-                  {/* AUTOMATED REMINDERS (6 M / 3 M / 1.5 M) */}
+                  {/* AUTOMATED REMINDERS (6 M / 3 M / 2 M / 1.5 M / 1 M) */}
                   <td className="w-[1%] px-3 py-4 align-middle">
                     {visibleMilestones.length > 0 ? (
                       <div className="flex flex-col gap-1.5">
@@ -297,6 +299,7 @@ export function ProjectTable({
                                   onClick={() => onOpenReminder(project, milestone)}
                                   className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
                                     milestone === '1m' ||
+                                    milestone === '1_5m' ||
                                     (daysRemaining !== null && daysRemaining <= 30)
                                       ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
                                       : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'

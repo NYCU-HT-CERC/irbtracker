@@ -15,8 +15,12 @@ export const CSV_HEADERS = [
   'reminder6mSentAt',
   'reminder3mSent',
   'reminder3mSentAt',
+  'reminder2mSent',
+  'reminder2mSentAt',
   'reminder1_5mSent',
   'reminder1_5mSentAt',
+  'reminder1mSent',
+  'reminder1mSentAt',
 ] as const;
 
 export const CSV_COLUMN_REFERENCE: Array<{
@@ -28,13 +32,13 @@ export const CSV_COLUMN_REFERENCE: Array<{
   { column: 'title', required: true, format: 'Project name / study title' },
   { column: 'status', required: false, format: 'Approved / Active | Under Review | Preparation' },
   { column: 'piRole', required: false, format: 'PI | Co-PI' },
-  { column: 'responsibleName', required: false, format: 'Coordinator or study lead name' },
-  { column: 'responsibleEmail', required: false, format: 'Email for 6 / 3 / 1.5-month (6-week) reminders' },
+  { column: 'responsibleName', required: false, format: 'Assistant name' },
+  { column: 'responsibleEmail', required: false, format: 'Assistant email for 6 / 3 / 2 / 1.5 / 1-month reminders' },
   { column: 'expirationDate', required: false, format: 'YYYY-MM-DD (blank if not approved yet)' },
   { column: 'approvalDate', required: false, format: 'YYYY-MM-DD (optional)' },
   { column: 'notes', required: false, format: 'IRB decision timeline or remarks' },
-  { column: 'reminder6mSent / 3m / 1_5m', required: false, format: 'true | false (defaults to false)' },
-  { column: 'reminder6mSentAt / 3m / 1_5m', required: false, format: 'ISO timestamp or blank' },
+  { column: 'reminder6mSent / 3m / 2m / 1_5m / 1m', required: false, format: 'true | false (defaults to false)' },
+  { column: 'reminder6mSentAt / 3m / 2m / 1_5m / 1m', required: false, format: 'ISO timestamp or blank' },
 ];
 
 export const MAX_CSV_FILE_BYTES = 5 * 1024 * 1024; // 5 MB safety cap
@@ -67,6 +71,10 @@ export function serializeProjectsToCsv(projects: IRBProject[]): string {
       p.reminders['6m'].sentAt ?? '',
       p.reminders['3m'].sent ? 'true' : 'false',
       p.reminders['3m'].sentAt ?? '',
+      p.reminders['2m'].sent ? 'true' : 'false',
+      p.reminders['2m'].sentAt ?? '',
+      p.reminders['1_5m'].sent ? 'true' : 'false',
+      p.reminders['1_5m'].sentAt ?? '',
       p.reminders['1m'].sent ? 'true' : 'false',
       p.reminders['1m'].sentAt ?? '',
     ]
@@ -207,8 +215,21 @@ export function parseProjectsFromCsv(csvText: string): {
   const idxTitle = colIndex(['title', 'projectname', 'project', 'name', 'studytitle']);
   const idxStatus = colIndex(['status', 'irbstatus', 'stage']);
   const idxRole = colIndex(['pirole', 'role', 'investigatorrole']);
-  const idxRespName = colIndex(['responsiblename', 'responsible', 'contact', 'lead']);
-  const idxRespEmail = colIndex(['responsibleemail', 'email', 'contactemail']);
+  const idxRespName = colIndex([
+    'responsiblename',
+    'assistantname',
+    'assistant',
+    'researchassistant',
+    'responsible',
+    'contact',
+    'lead',
+  ]);
+  const idxRespEmail = colIndex([
+    'responsibleemail',
+    'assistantemail',
+    'email',
+    'contactemail',
+  ]);
   const idxExp = colIndex(['expirationdate', 'expiration', 'expirydate', 'deadline']);
   const idxApproval = colIndex(['approvaldate', 'submissiondate', 'approved']);
   const idxNotes = colIndex(['notes', 'remarks', 'timeline']);
@@ -216,22 +237,12 @@ export function parseProjectsFromCsv(csvText: string): {
   const idx6mAt = colIndex(['reminder6msentat', '6msentat']);
   const idx3m = colIndex(['reminder3msent', '3msent', '3month']);
   const idx3mAt = colIndex(['reminder3msentat', '3msentat']);
-  const idx1m = colIndex([
-    'reminder15msent',
-    '15msent',
-    '6weekssent',
-    '6weeks',
-    'reminder1msent',
-    '1msent',
-    '1month',
-  ]);
-  const idx1mAt = colIndex([
-    'reminder15msentat',
-    '15msentat',
-    '6weekssentat',
-    'reminder1msentat',
-    '1msentat',
-  ]);
+  const idx2m = colIndex(['reminder2msent', '2msent', '2month']);
+  const idx2mAt = colIndex(['reminder2msentat', '2msentat']);
+  const idx1_5m = colIndex(['reminder15msent', '15msent', '6weekssent', '6weeks']);
+  const idx1_5mAt = colIndex(['reminder15msentat', '15msentat', '6weekssentat']);
+  const idx1m = colIndex(['reminder1msent', '1msent', '1month']);
+  const idx1mAt = colIndex(['reminder1msentat', '1msentat']);
 
   const warnings: string[] = [];
   const projects: IRBProject[] = [];
@@ -277,6 +288,8 @@ export function parseProjectsFromCsv(csvText: string): {
 
     const s6 = parseBool(get(idx6m));
     const s3 = parseBool(get(idx3m));
+    const s2 = parseBool(get(idx2m));
+    const s1_5 = parseBool(get(idx1_5m));
     const s1 = parseBool(get(idx1m));
 
     reminders['6m'] = {
@@ -288,6 +301,16 @@ export function parseProjectsFromCsv(csvText: string): {
       sent: s3,
       sentAt: s3 ? get(idx3mAt) || nowIso : null,
       sentTo: s3 ? email || null : null,
+    };
+    reminders['2m'] = {
+      sent: s2,
+      sentAt: s2 ? get(idx2mAt) || nowIso : null,
+      sentTo: s2 ? email || null : null,
+    };
+    reminders['1_5m'] = {
+      sent: s1_5,
+      sentAt: s1_5 ? get(idx1_5mAt) || nowIso : null,
+      sentTo: s1_5 ? email || null : null,
     };
     reminders['1m'] = {
       sent: s1,

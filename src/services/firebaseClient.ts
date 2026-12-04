@@ -253,6 +253,8 @@ function serializeRemindersForFirestore(
   return {
     '6m': cleanRec(reminders['6m']),
     '3m': cleanRec(reminders['3m']),
+    '2m': cleanRec(reminders['2m']),
+    '1_5m': cleanRec(reminders['1_5m']),
     '1m': cleanRec(reminders['1m']),
   };
 }

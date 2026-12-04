@@ -11,7 +11,7 @@ export const STORAGE_KEY = 'irb_portfolio_projects_v1';
 export const PI_PROFILE_STORAGE_KEY = 'irb_portfolio_pi_profile_v1';
 export const CURRENT_CONSENT_VERSION = '1.0';
 
-export const MILESTONE_ORDER: ReminderMilestone[] = ['6m', '3m', '1m'];
+export const MILESTONE_ORDER: ReminderMilestone[] = ['6m', '3m', '2m', '1_5m', '1m'];
 
 export const MILESTONE_META: Record<
   ReminderMilestone,
@@ -19,12 +19,14 @@ export const MILESTONE_META: Record<
 > = {
   '6m': { label: '6 Month', shortLabel: '6 M', months: 6 },
   '3m': { label: '3 Month', shortLabel: '3 M', months: 3 },
-  '1m': {
+  '2m': { label: '2 Month', shortLabel: '2 M', months: 2 },
+  '1_5m': {
     label: '1.5 Month (6 Weeks)',
     shortLabel: '1.5 M',
     months: 1.5,
     daysBefore: 42,
   },
+  '1m': { label: '1 Month', shortLabel: '1 M', months: 1 },
 };
 
 export function createEmptyReminder(): ReminderRecord {
@@ -35,6 +37,8 @@ export function createDefaultReminders(): Record<ReminderMilestone, ReminderReco
   return {
     '6m': createEmptyReminder(),
     '3m': createEmptyReminder(),
+    '2m': createEmptyReminder(),
+    '1_5m': createEmptyReminder(),
     '1m': createEmptyReminder(),
   };
 }
@@ -265,7 +269,9 @@ export function buildDefaultReminderEmail(
     const zhMilestoneLabel: Record<ReminderMilestone, string> = {
       '6m': '6 個月前',
       '3m': '3 個月前',
-      '1m': '1.5 個月前（6 週）',
+      '2m': '2 個月前',
+      '1_5m': '1.5 個月前（6 週）',
+      '1m': '1 個月前',
     };
     const label = zhMilestoneLabel[milestone];
     const roleLabel =
@@ -288,7 +294,7 @@ export function buildDefaultReminderEmail(
       '',
       `  計畫名稱：${project.title}`,
       `  計畫編號：${project.protocolCode}`,
-      `  主持人角色：${roleLabel}`,
+      `  角色：${roleLabel}`,
       `  IRB 有效期限：${formattedExp}${timingNote}`,
       '',
       '請確認 IRB 核准函上註明之期中報告／續審送件期限，並提早備妥相關申請資料上傳至 IRB 審查系統，以免影響計畫核准效期。',
@@ -321,7 +327,7 @@ export function buildDefaultReminderEmail(
     '',
     `  Project Title: ${project.title}`,
     `  Protocol ID: ${project.protocolCode}`,
-    `  PI Role: ${project.piRole}`,
+    `  Role: ${project.piRole}`,
     `  IRB Expiration Date: ${formattedExp} ${timingNote}`.trimEnd(),
     '',
     'Please review the renewal timeline specified in the IRB decision letter, prepare the continuing review packet, and submit it ahead of the deadline to avoid any lapse in approval.',
@@ -356,6 +362,8 @@ export function createSeedProjects(): IRBProject[] {
       reminders: {
         '6m': { sent: true, sentAt: past140, sentTo: 'diana@university.edu' },
         '3m': { sent: true, sentAt: past60, sentTo: 'diana@university.edu' },
+        '2m': { sent: true, sentAt: past25, sentTo: 'diana@university.edu' },
+        '1_5m': { sent: false, sentAt: null, sentTo: null },
         '1m': { sent: false, sentAt: null, sentTo: null },
       },
       updatedAt: nowIso,
@@ -374,6 +382,8 @@ export function createSeedProjects(): IRBProject[] {
       reminders: {
         '6m': { sent: true, sentAt: past140, sentTo: 'alice@university.edu' },
         '3m': { sent: false, sentAt: null, sentTo: null },
+        '2m': { sent: false, sentAt: null, sentTo: null },
+        '1_5m': { sent: false, sentAt: null, sentTo: null },
         '1m': { sent: false, sentAt: null, sentTo: null },
       },
       updatedAt: nowIso,
@@ -392,6 +402,8 @@ export function createSeedProjects(): IRBProject[] {
       reminders: {
         '6m': { sent: true, sentAt: past25, sentTo: 'frank@university.edu' },
         '3m': { sent: false, sentAt: null, sentTo: null },
+        '2m': { sent: false, sentAt: null, sentTo: null },
+        '1_5m': { sent: false, sentAt: null, sentTo: null },
         '1m': { sent: false, sentAt: null, sentTo: null },
       },
       updatedAt: nowIso,
@@ -517,6 +529,8 @@ export function sanitizeIRBProject(raw: unknown, fallbackIndex = 0): IRBProject 
     reminders: {
       '6m': sanitizeReminderRecord(rawReminders['6m']),
       '3m': sanitizeReminderRecord(rawReminders['3m']),
+      '2m': sanitizeReminderRecord(rawReminders['2m']),
+      '1_5m': sanitizeReminderRecord(rawReminders['1_5m']),
       '1m': sanitizeReminderRecord(rawReminders['1m']),
     },
     updatedAt: clampString(obj.updatedAt, 64) || new Date().toISOString(),

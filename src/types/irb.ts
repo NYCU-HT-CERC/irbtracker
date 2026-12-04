@@ -2,7 +2,7 @@ export type IRBStatus = 'Approved / Active' | 'Under Review' | 'Preparation';
 
 export type PIRole = 'PI' | 'Co-PI';
 
-export type ReminderMilestone = '6m' | '3m' | '1m';
+export type ReminderMilestone = '6m' | '3m' | '2m' | '1_5m' | '1m';
 
 export interface ReminderRecord {
   sent: boolean;

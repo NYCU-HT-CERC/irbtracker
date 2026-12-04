@@ -94,7 +94,7 @@
         "title": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 240,
+          "maxLength": 500,
           "description": "Research study title."
         },
         "status": {
@@ -106,12 +106,12 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 160,
-          "description": "Name of the coordinator or person responsible for IRB renewal."
+          "description": "Name of the study assistant for IRB renewal."
         },
         "responsibleEmail": {
           "type": "string",
           "maxLength": 254,
-          "description": "Email address for 6-, 3-, and 1-month renewal reminders."
+          "description": "Assistant email address for 6-, 3-, 2-, 1.5-, and 1-month renewal reminders."
         },
         "piRole": {
           "type": "string",
@@ -135,7 +135,7 @@
         },
         "reminders": {
           "type": "object",
-          "description": "Map of 6m, 3m, and 1m reminder delivery states."
+          "description": "Map of 6m, 3m, 2m, 1_5m, and 1m reminder delivery states."
         },
         "createdAt": {
           "type": "string",
