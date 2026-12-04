@@ -15,9 +15,9 @@ import {
   buildDefaultReminderEmail,
   formatDisplayDate,
   formatShortTimestamp,
-  MILESTONE_META,
 } from '../utils/irbHelpers';
 import { parseAndValidateEmailList } from '../services/googleWorkspace';
+import { useLanguage } from '../i18n/LanguageContext';
 
 interface ReminderEmailModalProps {
   isOpen: boolean;
@@ -40,6 +40,8 @@ export function ReminderEmailModal({
   onResetSent,
   onNotify,
 }: ReminderEmailModalProps) {
+  const { language, t } = useLanguage();
+
   const [to, setTo] = useState('');
   const [cc, setCc] = useState('');
   const [subject, setSubject] = useState('');
@@ -50,7 +52,7 @@ export function ReminderEmailModal({
 
   useEffect(() => {
     if (!isOpen || !project || !milestone) return;
-    const draft = buildDefaultReminderEmail(project, milestone);
+    const draft = buildDefaultReminderEmail(project, milestone, language);
     setTo(project.responsibleEmail || '');
     setCc(
       defaultCcEmail &&
@@ -63,7 +65,7 @@ export function ReminderEmailModal({
     setError(null);
     setCopied(false);
     setDraftOpenedVia(null);
-  }, [isOpen, project, milestone, defaultCcEmail]);
+  }, [isOpen, project, milestone, defaultCcEmail, language]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -77,13 +79,13 @@ export function ReminderEmailModal({
   if (!isOpen || !project || !milestone) return null;
 
   const record = project.reminders[milestone];
-  const milestoneLabel = MILESTONE_META[milestone].label;
+  const milestoneLabel = t.milestoneFullLabels[milestone];
 
   const validateFields = (): boolean => {
     setError(null);
     const trimmedTo = to.trim();
     if (!trimmedTo || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedTo)) {
-      setError('Please enter a valid recipient email address.');
+      setError(t.reminderModal.errValidRecipient);
       return false;
     }
     if (cc.trim()) {
@@ -91,19 +93,17 @@ export function ReminderEmailModal({
         parseAndValidateEmailList(cc);
       } catch (ccErr) {
         setError(
-          ccErr instanceof Error
-            ? ccErr.message
-            : 'Please enter valid comma-separated CC email addresses.'
+          ccErr instanceof Error ? ccErr.message : t.reminderModal.errValidCc
         );
         return false;
       }
     }
     if (!subject.trim()) {
-      setError('Please enter an email subject.');
+      setError(t.reminderModal.errSubjectRequired);
       return false;
     }
     if (!body.trim()) {
-      setError('Please enter a reminder message body.');
+      setError(t.reminderModal.errBodyRequired);
       return false;
     }
     return true;
@@ -152,8 +152,8 @@ export function ReminderEmailModal({
     setDraftOpenedVia('gmail');
     onNotify(
       'info',
-      'Draft opened in Gmail',
-      'Press Send in Gmail, then click "Mark as Sent" to update the dashboard.'
+      t.reminderModal.toastGmailOpenedTitle,
+      t.reminderModal.toastGmailOpenedDesc
     );
   };
 
@@ -165,8 +165,8 @@ export function ReminderEmailModal({
     setDraftOpenedVia('mailapp');
     onNotify(
       'info',
-      'Draft opened in your mail app',
-      'Press Send in Outlook or Apple Mail, then click "Mark as Sent" to update the dashboard.'
+      t.reminderModal.toastMailAppOpenedTitle,
+      t.reminderModal.toastMailAppOpenedDesc
     );
   };
 
@@ -175,10 +175,10 @@ export function ReminderEmailModal({
     try {
       await navigator.clipboard.writeText(fullText);
       setCopied(true);
-      onNotify('info', 'Reminder email copied to clipboard');
+      onNotify('info', t.reminderModal.toastCopied);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      setError('Clipboard copy failed. Please select and copy the message manually.');
+      setError(t.reminderModal.errClipboardFailed);
     }
   };
 
@@ -187,15 +187,15 @@ export function ReminderEmailModal({
     onMarkSent(project.id, milestone, to.trim() || project.responsibleEmail);
     onNotify(
       'success',
-      `${milestoneLabel} reminder marked as Sent`,
-      `Recorded for ${project.title}.`
+      t.reminderModal.toastMarkedSentTitle(milestoneLabel),
+      t.reminderModal.toastMarkedSentDesc(project.title)
     );
     onClose();
   };
 
   const handleReset = () => {
     onResetSent(project.id, milestone);
-    onNotify('info', `${milestoneLabel} reminder reset to unsent`);
+    onNotify('info', t.reminderModal.toastResetTitle(milestoneLabel));
     onClose();
   };
 
@@ -221,20 +221,22 @@ export function ReminderEmailModal({
                 className="text-lg font-bold text-slate-900"
               >
                 {record.sent
-                  ? `${milestoneLabel} Reminder Sent`
-                  : `Send ${milestoneLabel} IRB Reminder`}
+                  ? t.reminderModal.titleSent(milestoneLabel)
+                  : t.reminderModal.titleSend(milestoneLabel)}
               </h2>
             </div>
             <p className="mt-1 text-xs text-slate-500">
               {project.title} ·{' '}
-              <span className="tabular-nums-mono">{project.protocolCode}</span> · Role:{' '}
-              {project.piRole} · Expires {formatDisplayDate(project.expirationDate)}
+              <span className="tabular-nums-mono">{project.protocolCode}</span> ·{' '}
+              {t.reminderModal.metaRole} {t.roleShortLabels[project.piRole]} ·{' '}
+              {t.reminderModal.metaExpires}{' '}
+              {formatDisplayDate(project.expirationDate, language)}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close reminder dialog"
+            aria-label={t.close}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-5 w-5" />
@@ -248,10 +250,17 @@ export function ReminderEmailModal({
                 <div className="flex items-center gap-2.5 text-sm text-emerald-800">
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
                   <span>
-                    Marked <strong>Sent</strong>
-                    {record.sentAt ? ` on ${formatShortTimestamp(record.sentAt)}` : ''}
-                    {record.sentTo ? ` to ${record.sentTo}` : ''}. You can resend or reset
-                    its status.
+                    {t.reminderModal.alreadySentPrefix}{' '}
+                    <strong>{t.reminderModal.sentStatusBold}</strong>
+                    {record.sentAt
+                      ? ` ${t.reminderModal.onDate(
+                          formatShortTimestamp(record.sentAt, language)
+                        )}`
+                      : ''}
+                    {record.sentTo
+                      ? ` ${t.reminderModal.toRecipient(record.sentTo)}`
+                      : ''}
+                    {t.reminderModal.alreadySentSuffix}
                   </span>
                 </div>
                 <button
@@ -260,7 +269,7 @@ export function ReminderEmailModal({
                   className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-50 whitespace-nowrap"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  Mark as Unsent
+                  {t.reminderModal.markAsUnsent}
                 </button>
               </div>
             )}
@@ -268,10 +277,13 @@ export function ReminderEmailModal({
             {draftOpenedVia && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-xs text-indigo-950">
                 <span>
-                  Draft opened in{' '}
-                  <strong>{draftOpenedVia === 'gmail' ? 'Gmail' : 'your mail app'}</strong>
-                  . Once you press Send there, click <strong>Mark as Sent</strong> to
-                  record it on the dashboard.
+                  {t.reminderModal.draftOpenedPrefix}{' '}
+                  <strong>
+                    {draftOpenedVia === 'gmail'
+                      ? t.reminderModal.gmailName
+                      : t.reminderModal.mailAppName}
+                  </strong>
+                  {t.reminderModal.draftOpenedSuffix}
                 </span>
                 <button
                   type="button"
@@ -279,7 +291,7 @@ export function ReminderEmailModal({
                   className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 whitespace-nowrap"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  Mark as Sent
+                  {t.reminderModal.markAsSent}
                 </button>
               </div>
             )}
@@ -300,7 +312,7 @@ export function ReminderEmailModal({
                   htmlFor="reminder-to"
                   className="block text-xs font-semibold text-slate-700"
                 >
-                  To (Responsible Person) <span className="text-red-500">*</span>
+                  {t.reminderModal.toLabel} <span className="text-red-500">*</span>
                 </label>
                 <input
                   id="reminder-to"
@@ -318,14 +330,17 @@ export function ReminderEmailModal({
                   htmlFor="reminder-cc"
                   className="block text-xs font-semibold text-slate-700"
                 >
-                  CC <span className="font-normal text-slate-400">(optional, e.g., PI)</span>
+                  {t.reminderModal.ccLabel}{' '}
+                  <span className="font-normal text-slate-400">
+                    {t.reminderModal.ccHint}
+                  </span>
                 </label>
                 <input
                   id="reminder-cc"
                   type="text"
                   value={cc}
                   onChange={(e) => setCc(e.target.value)}
-                  placeholder="pi@university.edu"
+                  placeholder={t.portal.piEmailPlaceholder}
                   className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
                 />
               </div>
@@ -336,7 +351,7 @@ export function ReminderEmailModal({
                 htmlFor="reminder-subject"
                 className="block text-xs font-semibold text-slate-700"
               >
-                Subject <span className="text-red-500">*</span>
+                {t.reminderModal.subjectLabel} <span className="text-red-500">*</span>
               </label>
               <input
                 id="reminder-subject"
@@ -353,7 +368,7 @@ export function ReminderEmailModal({
                 htmlFor="reminder-body"
                 className="block text-xs font-semibold text-slate-700"
               >
-                Email Body <span className="text-red-500">*</span>
+                {t.reminderModal.bodyLabel} <span className="text-red-500">*</span>
               </label>
               <textarea
                 id="reminder-body"
@@ -375,7 +390,7 @@ export function ReminderEmailModal({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap"
               >
                 <ExternalLink className="h-3.5 w-3.5 text-slate-500" />
-                Open in Mail App
+                {t.reminderModal.openInMailApp}
               </a>
               <button
                 type="button"
@@ -385,12 +400,12 @@ export function ReminderEmailModal({
                 {copied ? (
                   <>
                     <Check className="h-3.5 w-3.5 text-emerald-600" />
-                    Copied
+                    {t.reminderModal.copied}
                   </>
                 ) : (
                   <>
                     <Copy className="h-3.5 w-3.5" />
-                    Copy Email
+                    {t.reminderModal.copyEmail}
                   </>
                 )}
               </button>
@@ -400,7 +415,9 @@ export function ReminderEmailModal({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 whitespace-nowrap"
               >
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                {record.sent ? 'Update Sent Time' : 'Mark as Sent'}
+                {record.sent
+                  ? t.reminderModal.updateSentTime
+                  : t.reminderModal.markAsSent}
               </button>
             </div>
 
@@ -410,7 +427,7 @@ export function ReminderEmailModal({
                 onClick={onClose}
                 className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap"
               >
-                Close
+                {t.close}
               </button>
               <a
                 href={buildGmailComposeUrl()}
@@ -420,7 +437,7 @@ export function ReminderEmailModal({
                 className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 whitespace-nowrap"
               >
                 <Send className="h-4 w-4" />
-                Open in Gmail
+                {t.reminderModal.openInGmail}
               </a>
             </div>
           </div>

@@ -5,6 +5,7 @@ import {
   ReminderMilestone,
   ReminderRecord,
 } from '../types/irb';
+import type { Language } from '../i18n/translations';
 
 export const STORAGE_KEY = 'irb_portfolio_projects_v1';
 export const PI_PROFILE_STORAGE_KEY = 'irb_portfolio_pi_profile_v1';
@@ -142,9 +143,19 @@ export function isExpiringWithinDays(project: IRBProject, maxDays: number): bool
   return days !== null && days <= maxDays;
 }
 
-export function formatDisplayDate(isoDate: string | null): string {
+export function formatDisplayDate(
+  isoDate: string | null,
+  language: Language = 'en'
+): string {
   const parsed = parseLocalIsoDate(isoDate);
-  if (!parsed) return 'Not applicable';
+  if (!parsed) return language === 'zh-TW' ? '不適用' : 'Not applicable';
+  if (language === 'zh-TW') {
+    return parsed.toLocaleDateString('zh-TW', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    });
+  }
   return parsed.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
@@ -152,10 +163,20 @@ export function formatDisplayDate(isoDate: string | null): string {
   });
 }
 
-export function formatShortTimestamp(isoTimestamp: string | null): string {
+export function formatShortTimestamp(
+  isoTimestamp: string | null,
+  language: Language = 'en'
+): string {
   if (!isoTimestamp) return '';
   const d = new Date(isoTimestamp);
   if (Number.isNaN(d.getTime())) return isoTimestamp;
+  if (language === 'zh-TW') {
+    return d.toLocaleDateString('zh-TW', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    });
+  }
   return d.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
@@ -234,11 +255,54 @@ export function generateNextProtocolCode(projects: IRBProject[]): string {
 
 export function buildDefaultReminderEmail(
   project: IRBProject,
-  milestone: ReminderMilestone
+  milestone: ReminderMilestone,
+  language: Language = 'en'
 ): { subject: string; body: string } {
-  const label = MILESTONE_META[milestone].label;
-  const formattedExp = formatDisplayDate(project.expirationDate);
+  const formattedExp = formatDisplayDate(project.expirationDate, language);
   const daysLeft = getDaysRemaining(project.expirationDate);
+
+  if (language === 'zh-TW') {
+    const zhMilestoneLabel: Record<ReminderMilestone, string> = {
+      '6m': '6 個月前',
+      '3m': '3 個月前',
+      '1m': '1.5 個月前（6 週）',
+    };
+    const label = zhMilestoneLabel[milestone];
+    const roleLabel =
+      project.piRole === 'PI' ? '計畫主持人 (PI)' : '協同主持人 (Co-PI)';
+    const timingNote =
+      daysLeft === null
+        ? ''
+        : daysLeft < 0
+        ? `（已逾期 ${Math.abs(daysLeft)} 天）`
+        : daysLeft === 0
+        ? '（今日到期）'
+        : `（剩餘 ${daysLeft} 天）`;
+
+    const subject = `【IRB 續審提醒｜${label}】${project.title} [${project.protocolCode}]`;
+
+    const body = [
+      `${project.responsibleName || '研究團隊成員'} 您好：`,
+      '',
+      `此信件為人體試驗委員會（IRB）計畫到期前 ${label} 之續審提醒通知，計畫資訊如下：`,
+      '',
+      `  計畫名稱：${project.title}`,
+      `  計畫編號：${project.protocolCode}`,
+      `  主持人角色：${roleLabel}`,
+      `  IRB 有效期限：${formattedExp}${timingNote}`,
+      '',
+      '請確認 IRB 核准函上註明之期中報告／續審送件期限，並提早備妥相關申請資料上傳至 IRB 審查系統，以免影響計畫核准效期。',
+      '',
+      '完成續審送件後，煩請回覆此信告知，謝謝您的協助。',
+      '',
+      '順頌 研安',
+      'IRB 計畫管理團隊',
+    ].join('\n');
+
+    return { subject, body };
+  }
+
+  const label = MILESTONE_META[milestone].label;
   const timingNote =
     daysLeft === null
       ? ''

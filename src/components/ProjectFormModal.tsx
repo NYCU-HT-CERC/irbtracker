@@ -11,9 +11,9 @@ import {
   createDefaultReminders,
   formatShortTimestamp,
   inferNameFromEmail,
-  MILESTONE_META,
   MILESTONE_ORDER,
 } from '../utils/irbHelpers';
+import { useLanguage } from '../i18n/LanguageContext';
 
 interface KnownResponsible {
   name: string;
@@ -47,6 +47,8 @@ export function ProjectFormModal({
   onSave,
   onDelete,
 }: ProjectFormModalProps) {
+  const { language, t } = useLanguage();
+
   const [title, setTitle] = useState('');
   const [protocolCode, setProtocolCode] = useState('');
   const [status, setStatus] = useState<IRBStatus>('Approved / Active');
@@ -169,21 +171,19 @@ export function ProjectFormModal({
     const trimmedEmail = responsibleEmail.trim();
 
     if (!trimmedTitle) {
-      setError('Please enter a project title.');
+      setError(t.projectForm.errTitleRequired);
       return;
     }
     if (!trimmedResp) {
-      setError('Please enter the name of the responsible person.');
+      setError(t.projectForm.errResponsibleRequired);
       return;
     }
     if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setError('Please enter a valid email address for the responsible person.');
+      setError(t.projectForm.errInvalidRespEmail);
       return;
     }
     if (status === 'Approved / Active' && !expirationDate) {
-      setError(
-        'Approved / Active projects require an IRB Expiration Date to calculate 6-, 3-, and 1.5-month (6-week) renewal reminders.'
-      );
+      setError(t.projectForm.errExpirationRequired);
       return;
     }
 
@@ -226,18 +226,18 @@ export function ProjectFormModal({
               id="project-modal-title"
               className="text-lg font-bold text-slate-900"
             >
-              {editingProject ? 'Edit IRB Project' : 'New IRB Project'}
+              {editingProject ? t.projectForm.editTitle : t.projectForm.newTitle}
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
               {editingProject
-                ? 'Update protocol details, IRB stage, expiration timeline, or reminder statuses.'
-                : 'Add a research protocol to track IRB approval and renewal deadlines.'}
+                ? t.projectForm.editSubtitle
+                : t.projectForm.newSubtitle}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close modal"
+            aria-label={t.close}
             className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-5 w-5" />
@@ -262,7 +262,7 @@ export function ProjectFormModal({
                   htmlFor="irb-title"
                   className="block text-xs font-semibold text-slate-700"
                 >
-                  Project Name <span className="text-red-500">*</span>
+                  {t.projectForm.projectName} <span className="text-red-500">*</span>
                 </label>
                 <span className="text-[11px] text-slate-400 tabular-nums-mono">
                   {title.length} / 500
@@ -274,7 +274,7 @@ export function ProjectFormModal({
                 maxLength={500}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Enter the full IRB protocol title (e.g., Pediatric Nutrition Analysis Across Outpatient Clinics)..."
+                placeholder={t.projectForm.projectNamePlaceholder}
                 className="mt-1.5 w-full resize-y rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
                 required
               />
@@ -286,7 +286,7 @@ export function ProjectFormModal({
                   htmlFor="irb-code"
                   className="block text-xs font-semibold text-slate-700"
                 >
-                  Protocol ID
+                  {t.projectForm.protocolId}
                 </label>
                 <input
                   id="irb-code"
@@ -303,7 +303,7 @@ export function ProjectFormModal({
                   htmlFor="irb-status"
                   className="block text-xs font-semibold text-slate-700"
                 >
-                  IRB Status
+                  {t.projectForm.irbStatus}
                 </label>
                 <select
                   id="irb-status"
@@ -313,7 +313,7 @@ export function ProjectFormModal({
                 >
                   {STATUS_OPTIONS.map((opt) => (
                     <option key={opt} value={opt}>
-                      {opt}
+                      {t.statusLabels[opt]}
                     </option>
                   ))}
                 </select>
@@ -321,7 +321,7 @@ export function ProjectFormModal({
 
               <div>
                 <span className="block text-xs font-semibold text-slate-700">
-                  PI Role on Project
+                  {t.projectForm.piRoleOnProject}
                 </span>
                 <div className="mt-1.5 grid grid-cols-2 gap-2">
                   {ROLE_OPTIONS.map((role) => {
@@ -331,13 +331,13 @@ export function ProjectFormModal({
                         key={role}
                         type="button"
                         onClick={() => setPiRole(role)}
-                        className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+                        className={`rounded-lg border px-2 py-2 text-xs font-medium transition-colors whitespace-nowrap sm:text-sm ${
                           active
                             ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
                             : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
                         }`}
                       >
-                        {role}
+                        {t.roleShortLabels[role]}
                       </button>
                     );
                   })}
@@ -352,7 +352,8 @@ export function ProjectFormModal({
                     htmlFor="irb-resp-name"
                     className="block text-xs font-semibold text-slate-700"
                   >
-                    Responsible Person <span className="text-red-500">*</span>
+                    {t.projectForm.responsiblePerson}{' '}
+                    <span className="text-red-500">*</span>
                   </label>
                   {responsibleEmail.includes('@') && !responsibleName.trim() && (
                     <button
@@ -360,7 +361,7 @@ export function ProjectFormModal({
                       onClick={handleLookupNameFromEmail}
                       className="text-[11px] font-medium text-indigo-600 hover:text-indigo-700 hover:underline"
                     >
-                      Auto-fill from email
+                      {t.projectForm.autoFillFromEmail}
                     </button>
                   )}
                 </div>
@@ -370,7 +371,7 @@ export function ProjectFormModal({
                   list="known-responsible-names"
                   value={responsibleName}
                   onChange={(e) => handleResponsibleNameChange(e.target.value)}
-                  placeholder="e.g., Dr. Alice Smith"
+                  placeholder={t.projectForm.responsiblePlaceholder}
                   className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
                   required
                 />
@@ -388,7 +389,7 @@ export function ProjectFormModal({
                   htmlFor="irb-resp-email"
                   className="block text-xs font-semibold text-slate-700"
                 >
-                  Responsible Email (for Reminders)
+                  {t.projectForm.responsibleEmail}
                 </label>
                 <input
                   id="irb-resp-email"
@@ -400,7 +401,7 @@ export function ProjectFormModal({
                       handleLookupNameFromEmail();
                     }
                   }}
-                  placeholder="alice@university.edu"
+                  placeholder={t.portal.piEmailPlaceholder}
                   className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
                 />
               </div>
@@ -412,11 +413,11 @@ export function ProjectFormModal({
                   htmlFor="irb-expiration"
                   className="block text-xs font-semibold text-slate-700"
                 >
-                  Expiration Date{' '}
+                  {t.projectForm.expirationDate}{' '}
                   {status === 'Approved / Active' ? (
                     <span className="text-red-500">*</span>
                   ) : (
-                    <span className="font-normal text-slate-400">(optional)</span>
+                    <span className="font-normal text-slate-400">{t.optional}</span>
                   )}
                 </label>
                 <input
@@ -433,8 +434,8 @@ export function ProjectFormModal({
                   htmlFor="irb-approval"
                   className="block text-xs font-semibold text-slate-700"
                 >
-                  Approval / Submission Date{' '}
-                  <span className="font-normal text-slate-400">(optional)</span>
+                  {t.projectForm.approvalDate}{' '}
+                  <span className="font-normal text-slate-400">{t.optional}</span>
                 </label>
                 <input
                   id="irb-approval"
@@ -451,14 +452,14 @@ export function ProjectFormModal({
                 htmlFor="irb-notes"
                 className="block text-xs font-semibold text-slate-700"
               >
-                IRB Decision &amp; Renewal Notes
+                {t.projectForm.notes}
               </label>
               <textarea
                 id="irb-notes"
                 rows={3}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Add IRB decision timeline details, amendment notes, or submission requirements..."
+                placeholder={t.projectForm.notesPlaceholder}
                 className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
               />
             </div>
@@ -466,10 +467,10 @@ export function ProjectFormModal({
             {/* Reminder Status Overrides */}
             <div className="border-t border-slate-100 pt-4">
               <p className="text-xs font-semibold text-slate-700">
-                Reminder Delivery Status (6 M / 3 M / 1.5 M)
+                {t.projectForm.reminderStatusTitle}
               </p>
               <p className="mt-0.5 text-xs text-slate-500">
-                Toggle manually if a reminder was sent outside the app or needs to be reset.
+                {t.projectForm.reminderStatusHint}
               </p>
               <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                 {MILESTONE_ORDER.map((m) => {
@@ -491,14 +492,16 @@ export function ProjectFormModal({
                       />
                       <div className="min-w-0">
                         <p className="text-xs font-semibold text-slate-900">
-                          {MILESTONE_META[m].label}
+                          {t.milestoneFullLabels[m]}
                         </p>
                         <p className="text-[11px] text-slate-500">
                           {rec.sent
                             ? rec.sentAt
-                              ? `Sent ${formatShortTimestamp(rec.sentAt)}`
-                              : 'Marked sent'
-                            : 'Not sent'}
+                              ? t.projectForm.sentOn(
+                                  formatShortTimestamp(rec.sentAt, language)
+                                )
+                              : t.projectForm.markedSent
+                            : t.projectForm.notSent}
                         </p>
                       </div>
                     </label>
@@ -516,21 +519,21 @@ export function ProjectFormModal({
                   {confirmingDelete ? (
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-medium text-red-700">
-                        Delete this project?
+                        {t.projectForm.confirmDeletePrompt}
                       </span>
                       <button
                         type="button"
                         onClick={() => onDelete(editingProject.id)}
                         className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-red-700 whitespace-nowrap"
                       >
-                        Confirm Delete
+                        {t.projectForm.confirmDeleteBtn}
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmingDelete(false)}
                         className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
                       >
-                        Cancel
+                        {t.cancel}
                       </button>
                     </div>
                   ) : (
@@ -540,7 +543,7 @@ export function ProjectFormModal({
                       className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 whitespace-nowrap"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      Delete Project
+                      {t.projectForm.deleteProject}
                     </button>
                   )}
                 </>
@@ -553,13 +556,15 @@ export function ProjectFormModal({
                 onClick={onClose}
                 className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap"
               >
-                Cancel
+                {t.cancel}
               </button>
               <button
                 type="submit"
                 className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 whitespace-nowrap"
               >
-                {editingProject ? 'Save Changes' : 'Create Project'}
+                {editingProject
+                  ? t.projectForm.saveChanges
+                  : t.projectForm.createProject}
               </button>
             </div>
           </div>

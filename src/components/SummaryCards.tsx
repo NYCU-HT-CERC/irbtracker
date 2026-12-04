@@ -6,6 +6,7 @@ import {
   FileText,
 } from 'lucide-react';
 import { SummaryFilter } from '../types/irb';
+import { useLanguage } from '../i18n/LanguageContext';
 
 export interface SummaryCounts {
   approved: number;
@@ -26,6 +27,8 @@ export function SummaryCards({
   activeFilter,
   onSelectFilter,
 }: SummaryCardsProps) {
+  const { t } = useLanguage();
+
   const cards: Array<{
     key: SummaryFilter;
     label: string;
@@ -37,7 +40,7 @@ export function SummaryCards({
   }> = [
     {
       key: 'Approved / Active',
-      label: 'Active / Approved',
+      label: t.summary.activeApproved,
       count: counts.approved,
       icon: CheckCircle2,
       iconBg: 'bg-emerald-50',
@@ -46,7 +49,7 @@ export function SummaryCards({
     },
     {
       key: 'expiring60',
-      label: 'Expiring < 60 Days',
+      label: t.summary.expiring60,
       count: counts.expiring60,
       icon: CalendarClock,
       iconBg: 'bg-amber-50',
@@ -55,7 +58,7 @@ export function SummaryCards({
     },
     {
       key: 'expiring30',
-      label: 'Expiring < 30 Days',
+      label: t.summary.expiring30,
       count: counts.expiring30,
       icon: AlertTriangle,
       iconBg: 'bg-red-50',
@@ -64,7 +67,7 @@ export function SummaryCards({
     },
     {
       key: 'Under Review',
-      label: 'Under Review',
+      label: t.summary.underReview,
       count: counts.underReview,
       icon: Clock,
       iconBg: 'bg-blue-50',
@@ -73,7 +76,7 @@ export function SummaryCards({
     },
     {
       key: 'Preparation',
-      label: 'In Preparation',
+      label: t.summary.inPreparation,
       count: counts.preparation,
       icon: FileText,
       iconBg: 'bg-slate-100',
@@ -84,7 +87,7 @@ export function SummaryCards({
 
   return (
     <section
-      aria-label="IRB Portfolio Summary"
+      aria-label={t.summary.ariaLabel}
       className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5"
     >
       {cards.map((card) => {

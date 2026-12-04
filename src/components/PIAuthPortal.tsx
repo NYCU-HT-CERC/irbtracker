@@ -23,6 +23,8 @@ import {
   mapAuthError,
 } from '../services/firebaseClient';
 import { GoogleSignInButton } from './GoogleSignInButton';
+import { LanguageSwitcher } from './LanguageSwitcher';
+import { useLanguage } from '../i18n/LanguageContext';
 
 interface PIAuthPortalProps {
   /** When a PI signed in with Google for the first time and needs to complete registration & consent */
@@ -40,6 +42,8 @@ export function PIAuthPortal({
   onAuthenticated,
   onLoginSuccess,
 }: PIAuthPortalProps) {
+  const { t } = useLanguage();
+
   // First-time PI registration & consent fields
   const [piName, setPiName] = useState('');
   const [piEmail, setPiEmail] = useState('');
@@ -86,17 +90,15 @@ export function PIAuthPortal({
     const trimmedEmail = piEmail.trim();
 
     if (!trimmedName) {
-      setError('Please enter the Principal Investigator full name.');
+      setError(t.portal.errPiNameRequired);
       return;
     }
     if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setError('Please enter a valid institutional email address.');
+      setError(t.portal.errInvalidEmail);
       return;
     }
     if (!allConsentsChecked) {
-      setError(
-        'Please confirm all three IRB tracking consent statements before continuing.'
-      );
+      setError(t.portal.errAllConsentsRequired);
       return;
     }
 
@@ -128,22 +130,21 @@ export function PIAuthPortal({
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F8FAFC] px-4 py-10">
+    <div className="relative flex min-h-screen flex-col items-center justify-center bg-[#F8FAFC] px-4 py-10">
+      {/* Top-right Language Switcher */}
+      <div className="fixed top-4 right-4 z-30 sm:top-6 sm:right-6">
+        <LanguageSwitcher className="shadow-xs" />
+      </div>
+
       {/* Institutional Header */}
-      <div className="mb-6 max-w-xl text-center">
+      <div className="mb-6 mt-8 max-w-xl text-center sm:mt-0">
         <p className="text-xs font-semibold tracking-wider text-indigo-600 uppercase">
-          IRB Project Overview
+          {t.appTitle}
         </p>
         <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-          {pendingProfileUser
-            ? 'Complete PI Registration & Consent'
-            : 'Principal Investigator Portal'}
+          {pendingProfileUser ? t.portal.headingPending : t.portal.heading}
         </h1>
-        <p className="mt-1.5 text-sm text-slate-500">
-          Track IRB submissions, monitor approval and expiration timelines, and send
-          6-, 3-, and 1.5-month (6-week) renewal reminders to your research team in one
-          private workspace.
-        </p>
+        <p className="mt-1.5 text-sm text-slate-500">{t.portal.subtitle}</p>
       </div>
 
       {/* Main Card */}
@@ -174,10 +175,10 @@ export function PIAuthPortal({
                       <UserCheck className="h-5 w-5" aria-hidden="true" />
                     </div>
                     <p className="mt-2.5 text-xs font-semibold text-slate-900">
-                      1. Sign In
+                      {t.portal.step1Title}
                     </p>
                     <p className="mt-0.5 text-[11px] text-slate-500">
-                      Google account
+                      {t.portal.step1Sub}
                     </p>
                   </div>
 
@@ -195,10 +196,10 @@ export function PIAuthPortal({
                       <ClipboardCheck className="h-5 w-5" aria-hidden="true" />
                     </div>
                     <p className="mt-2.5 text-xs font-semibold text-slate-900">
-                      2. Consent Once
+                      {t.portal.step2Title}
                     </p>
                     <p className="mt-0.5 text-[11px] text-slate-500">
-                      New PIs only
+                      {t.portal.step2Sub}
                     </p>
                   </div>
 
@@ -216,10 +217,10 @@ export function PIAuthPortal({
                       <Lock className="h-5 w-5" aria-hidden="true" />
                     </div>
                     <p className="mt-2.5 text-xs font-semibold text-slate-900">
-                      3. Private Hub
+                      {t.portal.step3Title}
                     </p>
                     <p className="mt-0.5 text-[11px] text-slate-500">
-                      Only you see yours
+                      {t.portal.step3Sub}
                     </p>
                   </div>
                 </div>
@@ -228,15 +229,15 @@ export function PIAuthPortal({
                 <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-t border-slate-200/70 pt-3.5 text-[11px] font-medium text-slate-500">
                   <span className="inline-flex items-center gap-1.5">
                     <ShieldCheck className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
-                    Isolated per PI
+                    {t.portal.badgeIsolated}
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <Mail className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
-                    6 / 3 / 1.5 M Email Alerts
+                    {t.portal.badgeAlerts}
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <HardDrive className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
-                    Drive &amp; CSV Backup
+                    {t.portal.badgeBackup}
                   </span>
                 </div>
               </div>
@@ -247,8 +248,8 @@ export function PIAuthPortal({
                   disabled={googleLoading}
                   label={
                     googleLoading
-                      ? 'Opening Google Sign-In...'
-                      : 'Sign In or Register with Google'
+                      ? t.portal.openingGoogle
+                      : t.portal.signInWithGoogle
                   }
                   className="w-full"
                 />
@@ -259,26 +260,25 @@ export function PIAuthPortal({
             <form onSubmit={handleCompleteRegistration} className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-xs text-indigo-950">
                 <span>
-                  Signed in as{' '}
+                  {t.portal.signedInAsPrefix}
                   <strong>
                     {pendingProfileUser.email || pendingProfileUser.displayName}
                   </strong>
-                  . Complete your PI details and consent below to initialize your
-                  private workspace.
+                  {t.portal.signedInAsSuffix}
                 </span>
                 <button
                   type="button"
                   onClick={() => void logoutPIAccount()}
                   className="font-semibold text-indigo-700 underline-offset-2 hover:underline"
                 >
-                  Switch Account
+                  {t.portal.switchAccount}
                 </button>
               </div>
 
               {/* PI Details */}
               <div className="space-y-3.5">
                 <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
-                  1. Principal Investigator Details
+                  {t.portal.section1Details}
                 </p>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
@@ -286,14 +286,14 @@ export function PIAuthPortal({
                       htmlFor="reg-pi-name"
                       className="block text-xs font-semibold text-slate-700"
                     >
-                      PI Full Name <span className="text-red-500">*</span>
+                      {t.portal.piFullName} <span className="text-red-500">*</span>
                     </label>
                     <input
                       id="reg-pi-name"
                       type="text"
                       value={piName}
                       onChange={(e) => setPiName(e.target.value)}
-                      placeholder="e.g., Prof. Alice Smith"
+                      placeholder={t.portal.piFullNamePlaceholder}
                       className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
                       required
                     />
@@ -304,15 +304,17 @@ export function PIAuthPortal({
                       htmlFor="reg-pi-email"
                       className="block text-xs font-semibold text-slate-700"
                     >
-                      Institutional Email{' '}
-                      <span className="font-normal text-slate-400">(optional, for CC)</span>
+                      {t.portal.piEmail}{' '}
+                      <span className="font-normal text-slate-400">
+                        {t.portal.piEmailHint}
+                      </span>
                     </label>
                     <input
                       id="reg-pi-email"
                       type="email"
                       value={piEmail}
                       onChange={(e) => setPiEmail(e.target.value)}
-                      placeholder="alice@university.edu"
+                      placeholder={t.portal.piEmailPlaceholder}
                       className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
                     />
                   </div>
@@ -323,15 +325,15 @@ export function PIAuthPortal({
                     htmlFor="reg-institution"
                     className="block text-xs font-semibold text-slate-700"
                   >
-                    Department / Research Group{' '}
-                    <span className="font-normal text-slate-400">(optional)</span>
+                    {t.portal.institution}{' '}
+                    <span className="font-normal text-slate-400">{t.optional}</span>
                   </label>
                   <input
                     id="reg-institution"
                     type="text"
                     value={institution}
                     onChange={(e) => setInstitution(e.target.value)}
-                    placeholder="e.g., Department of Clinical & Translational Sciences"
+                    placeholder={t.portal.institutionPlaceholder}
                     className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
                   />
                 </div>
@@ -340,7 +342,7 @@ export function PIAuthPortal({
               {/* Informed Consent */}
               <div className="space-y-2.5 border-t border-slate-100 pt-4">
                 <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
-                  2. Informed Consent for IRB Information Tracking
+                  {t.portal.section2Consent}
                 </p>
 
                 <label
@@ -359,11 +361,9 @@ export function PIAuthPortal({
                   <span className="text-xs leading-relaxed text-slate-600">
                     <strong className="inline-flex items-center gap-1 text-slate-900">
                       <ClipboardCheck className="h-3.5 w-3.5 text-indigo-600" />
-                      IRB Protocol Metadata:
+                      {t.portal.consent1Title}
                     </strong>{' '}
-                    I consent to provide administrative IRB protocol details (titles,
-                    IDs, PI/Co-PI roles, status, expiration dates, and coordinator
-                    contacts) for private portfolio tracking.
+                    {t.portal.consent1Body}
                   </span>
                 </label>
 
@@ -383,10 +383,9 @@ export function PIAuthPortal({
                   <span className="text-xs leading-relaxed text-slate-600">
                     <strong className="inline-flex items-center gap-1 text-slate-900">
                       <Mail className="h-3.5 w-3.5 text-indigo-600" />
-                      6-, 3-, and 1.5-Month (6-Week) Renewal Alerts:
+                      {t.portal.consent2Title}
                     </strong>{' '}
-                    I authorize tracking renewal timelines and preparing advance
-                    reminder emails for responsible study personnel.
+                    {t.portal.consent2Body}
                   </span>
                 </label>
 
@@ -406,18 +405,18 @@ export function PIAuthPortal({
                   <span className="text-xs leading-relaxed text-slate-600">
                     <strong className="inline-flex items-center gap-1 text-slate-900">
                       <FileSpreadsheet className="h-3.5 w-3.5 text-indigo-600" />
-                      Private Cloud Isolation &amp; Non-PHI Boundary:
+                      {t.portal.consent3Title}
                     </strong>{' '}
-                    I understand my IRB records are strictly isolated to my account
-                    and I will not store patient/participant health information (PHI)
-                    here.
+                    {t.portal.consent3Body}
                   </span>
                 </label>
               </div>
 
               {/* Starting Portfolio Option */}
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-xs">
-                <span className="font-medium text-slate-700">Starting portfolio:</span>
+                <span className="font-medium text-slate-700">
+                  {t.portal.startingPortfolio}
+                </span>
                 <div className="flex items-center gap-3">
                   <label className="flex cursor-pointer items-center gap-1.5 text-slate-700">
                     <input
@@ -427,7 +426,7 @@ export function PIAuthPortal({
                       onChange={() => setStartWithSamples(false)}
                       className="text-indigo-600 focus:ring-indigo-500"
                     />
-                    Empty workspace (recommended)
+                    {t.portal.emptyWorkspace}
                   </label>
                   <label className="flex cursor-pointer items-center gap-1.5 text-slate-700">
                     <input
@@ -437,7 +436,7 @@ export function PIAuthPortal({
                       onChange={() => setStartWithSamples(true)}
                       className="text-indigo-600 focus:ring-indigo-500"
                     />
-                    Include 6 sample protocols
+                    {t.portal.includeSamples}
                   </label>
                 </div>
               </div>
@@ -450,12 +449,12 @@ export function PIAuthPortal({
                 {submitting ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Creating Private PI Workspace...
+                    {t.portal.creatingWorkspace}
                   </>
                 ) : (
                   <>
                     <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                    Confirm Consent &amp; Open My Workspace
+                    {t.portal.confirmAndOpen}
                   </>
                 )}
               </button>
@@ -466,7 +465,7 @@ export function PIAuthPortal({
 
       <p className="mt-5 flex items-center gap-1.5 text-xs text-slate-400">
         <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-        Per-PI access isolation enforced by Cloud Firestore security rules
+        {t.portal.footerSecurity}
       </p>
     </div>
   );

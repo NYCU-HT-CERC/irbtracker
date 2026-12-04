@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { PIConsentProfile } from '../types/irb';
 import { CURRENT_CONSENT_VERSION, formatShortTimestamp } from '../utils/irbHelpers';
+import { useLanguage } from '../i18n/LanguageContext';
 
 interface PIConsentViewProps {
   mode: 'onboarding' | 'modal';
@@ -32,6 +33,8 @@ export function PIConsentView({
   onWithdrawConsent,
   onClose,
 }: PIConsentViewProps) {
+  const { language, t } = useLanguage();
+
   const [piName, setPiName] = useState(existingProfile?.piName ?? '');
   const [piEmail, setPiEmail] = useState(existingProfile?.piEmail ?? '');
   const [institution, setInstitution] = useState(existingProfile?.institution ?? '');
@@ -75,15 +78,15 @@ export function PIConsentView({
     const trimmedInstitution = institution.trim();
 
     if (!trimmedName) {
-      setError('Please enter the Principal Investigator name.');
+      setError(t.consentModal.errPiName);
       return;
     }
     if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setError('Please enter a valid PI email address.');
+      setError(t.consentModal.errPiEmail);
       return;
     }
     if (!allConsentsChecked) {
-      setError('Please review and confirm all three consent statements to enable IRB tracking.');
+      setError(t.consentModal.errAllConsents);
       return;
     }
 
@@ -115,13 +118,16 @@ export function PIConsentView({
           <div>
             <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
               {existingProfile
-                ? 'PI Registration & IRB Tracking Consent'
-                : 'Enable IRB Project Tracking'}
+                ? t.consentModal.titleExisting
+                : t.consentModal.titleNew}
             </h1>
             <p className="mt-1 text-xs leading-relaxed text-slate-500">
               {existingProfile
-                ? `Active consent recorded on ${formatShortTimestamp(existingProfile.consentedAt)} (v${existingProfile.consentVersion}).`
-                : 'Before registering your projects, please confirm Principal Investigator details and consent to provide IRB protocol tracking information.'}
+                ? t.consentModal.subtitleExisting(
+                    formatShortTimestamp(existingProfile.consentedAt, language),
+                    existingProfile.consentVersion
+                  )
+                : t.consentModal.subtitleNew}
             </p>
           </div>
         </div>
@@ -130,7 +136,7 @@ export function PIConsentView({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close consent dialog"
+            aria-label={t.close}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-5 w-5" />
@@ -152,7 +158,7 @@ export function PIConsentView({
           {/* PI Details */}
           <div className="space-y-4">
             <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
-              Principal Investigator Registration
+              {t.consentModal.sectionPiReg}
             </p>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
@@ -160,14 +166,14 @@ export function PIConsentView({
                   htmlFor="pi-name"
                   className="block text-xs font-semibold text-slate-700"
                 >
-                  Principal Investigator Name <span className="text-red-500">*</span>
+                  {t.consentModal.piNameLabel} <span className="text-red-500">*</span>
                 </label>
                 <input
                   id="pi-name"
                   type="text"
                   value={piName}
                   onChange={(e) => setPiName(e.target.value)}
-                  placeholder="e.g., Prof. Elena Vance"
+                  placeholder={t.portal.piFullNamePlaceholder}
                   className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
                   required
                 />
@@ -178,15 +184,17 @@ export function PIConsentView({
                   htmlFor="pi-email"
                   className="block text-xs font-semibold text-slate-700"
                 >
-                  PI Institutional Email{' '}
-                  <span className="font-normal text-slate-400">(optional, used for CC)</span>
+                  {t.consentModal.piEmailLabel}{' '}
+                  <span className="font-normal text-slate-400">
+                    {t.consentModal.piEmailHint}
+                  </span>
                 </label>
                 <input
                   id="pi-email"
                   type="email"
                   value={piEmail}
                   onChange={(e) => setPiEmail(e.target.value)}
-                  placeholder="pi@university.edu"
+                  placeholder={t.portal.piEmailPlaceholder}
                   className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
                 />
               </div>
@@ -197,15 +205,15 @@ export function PIConsentView({
                 htmlFor="pi-institution"
                 className="block text-xs font-semibold text-slate-700"
               >
-                Department / Research Group{' '}
-                <span className="font-normal text-slate-400">(optional)</span>
+                {t.consentModal.departmentLabel}{' '}
+                <span className="font-normal text-slate-400">{t.optional}</span>
               </label>
               <input
                 id="pi-institution"
                 type="text"
                 value={institution}
                 onChange={(e) => setInstitution(e.target.value)}
-                placeholder="e.g., Department of Clinical & Translational Sciences"
+                placeholder={t.portal.institutionPlaceholder}
                 className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
               />
             </div>
@@ -214,7 +222,7 @@ export function PIConsentView({
           {/* Consent Disclosures */}
           <div className="space-y-3 border-t border-slate-100 pt-5">
             <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
-              Informed Consent for IRB Information Tracking
+              {t.consentModal.sectionConsent}
             </p>
 
             <label
@@ -233,13 +241,9 @@ export function PIConsentView({
               <div className="text-xs leading-relaxed text-slate-600">
                 <p className="flex items-center gap-1.5 font-semibold text-slate-900">
                   <ClipboardCheck className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
-                  1. IRB Protocol Metadata Registration
+                  {t.consentModal.consent1Title}
                 </p>
-                <p className="mt-0.5">
-                  I agree to provide administrative IRB tracking details—including protocol
-                  IDs, project titles, PI/Co-PI role, approval status, expiration dates, and
-                  responsible coordinator contacts—for portfolio oversight.
-                </p>
+                <p className="mt-0.5">{t.consentModal.consent1Body}</p>
               </div>
             </label>
 
@@ -259,13 +263,9 @@ export function PIConsentView({
               <div className="text-xs leading-relaxed text-slate-600">
                 <p className="flex items-center gap-1.5 font-semibold text-slate-900">
                   <Mail className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
-                  2. 6-, 3-, and 1.5-Month (6-Week) Renewal Notifications
+                  {t.consentModal.consent2Title}
                 </p>
-                <p className="mt-0.5">
-                  I consent to tracking advance 6-, 3-, and 1.5-month (6-week) renewal
-                  milestones and preparing reminder emails for responsible study personnel.
-                  Emails are sent via Gmail only after explicit confirmation.
-                </p>
+                <p className="mt-0.5">{t.consentModal.consent2Body}</p>
               </div>
             </label>
 
@@ -285,14 +285,9 @@ export function PIConsentView({
               <div className="text-xs leading-relaxed text-slate-600">
                 <p className="flex items-center gap-1.5 font-semibold text-slate-900">
                   <FileSpreadsheet className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
-                  3. Local Storage, Backup &amp; Non-PHI Boundary
+                  {t.consentModal.consent3Title}
                 </p>
-                <p className="mt-0.5">
-                  I understand that records are stored locally in this browser (and synced to
-                  Google Drive or exported to CSV only at my request), and I will not enter
-                  identifiable participant or patient health information (PHI) into this
-                  administrative tracker.
-                </p>
+                <p className="mt-0.5">{t.consentModal.consent3Body}</p>
               </div>
             </label>
           </div>
@@ -301,7 +296,7 @@ export function PIConsentView({
           {mode === 'onboarding' && (
             <div className="space-y-2.5 border-t border-slate-100 pt-5">
               <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
-                Starting Portfolio Setup
+                {t.portal.startingPortfolio}
               </p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <button
@@ -314,11 +309,7 @@ export function PIConsentView({
                   }`}
                 >
                   <p className="text-xs font-bold text-slate-900">
-                    Start with Empty Portfolio
-                  </p>
-                  <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
-                    Begin with a clean slate to register your PI&apos;s own IRB projects or
-                    import your CSV spreadsheet.
+                    {t.portal.emptyWorkspace}
                   </p>
                 </button>
 
@@ -333,12 +324,8 @@ export function PIConsentView({
                 >
                   <p className="text-xs font-bold text-slate-900">
                     {hasExistingProjects
-                      ? 'Keep / Load 6 Example Protocols'
-                      : 'Start with 6 Example Protocols'}
-                  </p>
-                  <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
-                    Explore the dashboard pre-populated with example active, review, and
-                    preparation studies.
+                      ? t.portal.includeSamples
+                      : t.portal.includeSamples}
                   </p>
                 </button>
               </div>
@@ -355,7 +342,7 @@ export function PIConsentView({
                 onClick={onPreviewDemo}
                 className="text-xs font-medium text-slate-500 underline-offset-2 transition-colors hover:text-slate-900 hover:underline"
               >
-                Preview dashboard before enrolling
+                {t.close}
               </button>
             )}
 
@@ -363,22 +350,19 @@ export function PIConsentView({
               <>
                 {confirmingWithdraw ? (
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-medium text-red-700">
-                      Withdraw tracking consent?
-                    </span>
                     <button
                       type="button"
                       onClick={onWithdrawConsent}
                       className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 whitespace-nowrap"
                     >
-                      Confirm Withdraw
+                      {t.delete}
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmingWithdraw(false)}
                       className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
                     >
-                      Cancel
+                      {t.cancel}
                     </button>
                   </div>
                 ) : (
@@ -387,7 +371,7 @@ export function PIConsentView({
                     onClick={() => setConfirmingWithdraw(true)}
                     className="text-xs font-medium text-red-600 transition-colors hover:text-red-700"
                   >
-                    Withdraw Consent
+                    {t.delete}
                   </button>
                 )}
               </>
@@ -401,7 +385,7 @@ export function PIConsentView({
                 onClick={onClose}
                 className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap"
               >
-                Cancel
+                {t.cancel}
               </button>
             )}
             <button
@@ -412,8 +396,8 @@ export function PIConsentView({
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               <span>
                 {existingProfile
-                  ? 'Save Registration'
-                  : 'Confirm Consent & Enable IRB Tracking'}
+                  ? t.consentModal.saveRegistration
+                  : t.consentModal.confirmEnable}
               </span>
             </button>
           </div>
@@ -441,10 +425,10 @@ export function PIConsentView({
     <div className="flex min-h-screen flex-col items-center justify-center bg-[#F8FAFC] px-4 py-10">
       <div className="mb-6 text-center">
         <p className="text-xs font-semibold tracking-wider text-indigo-600 uppercase">
-          IRB Project Overview
+          {t.appTitle}
         </p>
         <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
-          Principal Investigator Onboarding
+          {t.portal.headingPending}
         </h2>
       </div>
       {cardContent}

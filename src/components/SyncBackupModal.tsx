@@ -22,13 +22,13 @@ import {
   saveProjectsToDrive,
 } from '../services/googleWorkspace';
 import {
-  CSV_COLUMN_REFERENCE,
   MAX_CSV_FILE_BYTES,
   parseProjectsFromCsv,
   triggerCsvDownload,
   triggerEmptyCsvTemplateDownload,
 } from '../utils/csvBackup';
 import { GoogleSignInButton } from './GoogleSignInButton';
+import { useLanguage } from '../i18n/LanguageContext';
 
 interface SyncBackupModalProps {
   isOpen: boolean;
@@ -72,6 +72,7 @@ export function SyncBackupModal({
   onNotify,
   onClose,
 }: SyncBackupModalProps) {
+  const { language, t } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [driveMeta, setDriveMeta] = useState<DriveBackupMetadata | null>(null);
   const [checkingDrive, setCheckingDrive] = useState(false);
@@ -94,7 +95,7 @@ export function SyncBackupModal({
       setDriveMeta(meta);
     } catch (err) {
       setDriveError(
-        err instanceof Error ? err.message : 'Unable to check Google Drive backup.'
+        err instanceof Error ? err.message : t.toasts.driveConnectFailed
       );
     } finally {
       setCheckingDrive(false);
@@ -139,12 +140,12 @@ export function SyncBackupModal({
       setPendingAction(null);
       onNotify(
         'success',
-        'Saved to Google Drive',
-        `${projects.length} IRB project(s) backed up to ${saved.fileName}.`
+        t.syncModal.toastSavedDrive,
+        t.syncModal.toastSavedDriveDesc(projects.length, saved.fileName)
       );
     } catch (err) {
       setDriveError(
-        err instanceof Error ? err.message : 'Failed to save projects to Google Drive.'
+        err instanceof Error ? err.message : t.toasts.tryAgain
       );
     } finally {
       setBusyDrive(false);
@@ -164,12 +165,12 @@ export function SyncBackupModal({
       setPendingAction(null);
       onNotify(
         'success',
-        'Loaded from Google Drive',
-        `Restored ${loaded.projects.length} IRB project(s) from ${driveMeta.fileName}.`
+        t.syncModal.toastLoadedDrive,
+        t.syncModal.toastLoadedDriveDesc(loaded.projects.length, driveMeta.fileName)
       );
     } catch (err) {
       setDriveError(
-        err instanceof Error ? err.message : 'Failed to load backup from Google Drive.'
+        err instanceof Error ? err.message : t.toasts.tryAgain
       );
     } finally {
       setBusyDrive(false);
@@ -178,7 +179,7 @@ export function SyncBackupModal({
 
   const handleExportCsv = () => {
     const filename = triggerCsvDownload(projects);
-    onNotify('success', 'CSV backup downloaded', filename);
+    onNotify('success', t.syncModal.toastCsvDownloaded, filename);
   };
 
   const handleCsvFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -189,8 +190,8 @@ export function SyncBackupModal({
     if (file.size > MAX_CSV_FILE_BYTES) {
       onNotify(
         'error',
-        'CSV file is too large',
-        'Please select a CSV file smaller than 5 MB.'
+        t.syncModal.toastCsvTooLarge,
+        t.syncModal.toastCsvTooLargeDesc
       );
       return;
     }
@@ -206,7 +207,7 @@ export function SyncBackupModal({
       });
     };
     reader.onerror = () => {
-      onNotify('error', 'Could not read CSV file');
+      onNotify('error', t.syncModal.toastCsvReadError);
     };
     reader.readAsText(file);
   };
@@ -214,7 +215,7 @@ export function SyncBackupModal({
   const formatDriveTime = (iso: string) => {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return iso;
-    return d.toLocaleString('en-US', {
+    return d.toLocaleString(language === 'zh-TW' ? 'zh-TW' : 'en-US', {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
@@ -239,18 +240,15 @@ export function SyncBackupModal({
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
           <div>
             <h2 id="sync-modal-title" className="text-lg font-bold text-slate-900">
-              Google Drive Backup &amp; CSV Export
+              {t.syncModal.title}
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Your IRB protocols are saved automatically to your private PI workspace.
-              Back up to Google Drive or export/import CSV files anytime.
-            </p>
+            <p className="mt-0.5 text-xs text-slate-500">{t.syncModal.subtitle}</p>
           </div>
           <button
             type="button"
             disabled={busyDrive}
             onClick={onClose}
-            aria-label="Close sync dialog"
+            aria-label={t.close}
             className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
           >
             <X className="h-5 w-5" />
@@ -265,7 +263,7 @@ export function SyncBackupModal({
               <div className="flex items-center gap-2">
                 <HardDrive className="h-4 w-4 text-indigo-600" aria-hidden="true" />
                 <h3 className="text-sm font-bold text-slate-900">
-                  Google Drive Backup (Optional)
+                  {t.syncModal.driveSectionTitle}
                 </h3>
               </div>
             </div>
@@ -274,18 +272,18 @@ export function SyncBackupModal({
               <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="text-xs leading-relaxed text-slate-600">
                   <p className="font-semibold text-slate-900">
-                    Connect Google Drive to back up {DRIVE_BACKUP_FILENAME}
+                    {t.syncModal.connectDriveTitle(DRIVE_BACKUP_FILENAME)}
                   </p>
-                  <p className="mt-0.5">
-                    Your projects already save automatically to your private workspace,
-                    and CSV Export/Import works without extra permissions. Connect Drive
-                    if you also want a JSON copy in your Google Drive.
-                  </p>
+                  <p className="mt-0.5">{t.syncModal.connectDriveDesc}</p>
                 </div>
                 <GoogleSignInButton
                   onClick={onGoogleSignIn}
                   disabled={isSigningIn}
-                  label={isSigningIn ? 'Connecting...' : 'Connect Google Drive'}
+                  label={
+                    isSigningIn
+                      ? t.syncModal.connecting
+                      : t.syncModal.connectDriveBtn
+                  }
                   className="shrink-0"
                 />
               </div>
@@ -295,7 +293,7 @@ export function SyncBackupModal({
                   <div className="flex items-center gap-2 text-xs text-slate-700">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                     <span>
-                      Connected as{' '}
+                      {t.syncModal.connectedAs}{' '}
                       <strong className="text-slate-900">
                         {googleUserName || googleEmail}
                       </strong>
@@ -311,7 +309,7 @@ export function SyncBackupModal({
                     <RefreshCw
                       className={`h-3.5 w-3.5 ${checkingDrive ? 'animate-spin' : ''}`}
                     />
-                    Refresh
+                    {t.syncModal.refresh}
                   </button>
                 </div>
 
@@ -324,18 +322,20 @@ export function SyncBackupModal({
 
                 <div className="text-xs text-slate-600">
                   {checkingDrive ? (
-                    <span>Checking Google Drive for {DRIVE_BACKUP_FILENAME}...</span>
+                    <span>{t.syncModal.checkingDrive(DRIVE_BACKUP_FILENAME)}</span>
                   ) : driveMeta ? (
                     <span>
-                      Drive backup found:{' '}
+                      {t.syncModal.driveBackupFound}{' '}
                       <strong className="text-slate-800 tabular-nums-mono">
                         {driveMeta.fileName}
                       </strong>{' '}
-                      · Last updated {formatDriveTime(driveMeta.modifiedTime)}
+                      · {t.syncModal.lastUpdated(formatDriveTime(driveMeta.modifiedTime))}
                     </span>
                   ) : (
                     <span>
-                      No backup file (<span className="tabular-nums-mono">{DRIVE_BACKUP_FILENAME}</span>) in Google Drive yet.
+                      {t.syncModal.noDriveBackupPrefix}
+                      <span className="tabular-nums-mono">{DRIVE_BACKUP_FILENAME}</span>
+                      {t.syncModal.noDriveBackupSuffix}
                     </span>
                   )}
                 </div>
@@ -345,12 +345,11 @@ export function SyncBackupModal({
                   <div className="rounded-lg border border-indigo-200 bg-indigo-50/70 p-3.5">
                     <p className="text-xs font-semibold text-indigo-950">
                       {driveMeta
-                        ? `Overwrite "${driveMeta.fileName}" in Google Drive?`
-                        : `Create "${DRIVE_BACKUP_FILENAME}" in Google Drive?`}
+                        ? t.syncModal.overwriteDriveTitle(driveMeta.fileName)
+                        : t.syncModal.createDriveTitle(DRIVE_BACKUP_FILENAME)}
                     </p>
                     <p className="mt-1 text-xs text-indigo-900/80">
-                      This will upload all {projects.length} local IRB project(s) to your
-                      Google Drive backup file.
+                      {t.syncModal.saveDriveDesc(projects.length)}
                     </p>
                     <div className="mt-3 flex items-center gap-2">
                       <button
@@ -360,7 +359,7 @@ export function SyncBackupModal({
                         className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
                       >
                         {busyDrive && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                        Confirm Save to Drive
+                        {t.syncModal.confirmSaveDrive}
                       </button>
                       <button
                         type="button"
@@ -368,19 +367,21 @@ export function SyncBackupModal({
                         onClick={() => setPendingAction(null)}
                         className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                       >
-                        Cancel
+                        {t.cancel}
                       </button>
                     </div>
                   </div>
                 ) : pendingAction?.type === 'load-drive' && driveMeta ? (
                   <div className="rounded-lg border border-amber-200 bg-amber-50/80 p-3.5">
                     <p className="text-xs font-semibold text-amber-950">
-                      Replace local browser records with Google Drive backup?
+                      {t.syncModal.loadDriveTitle}
                     </p>
                     <p className="mt-1 text-xs text-amber-900/90">
-                      Loading {driveMeta.fileName} (saved{' '}
-                      {formatDriveTime(driveMeta.modifiedTime)}) will replace your current{' '}
-                      {projects.length} local project(s).
+                      {t.syncModal.loadDriveDesc(
+                        driveMeta.fileName,
+                        formatDriveTime(driveMeta.modifiedTime),
+                        projects.length
+                      )}
                     </p>
                     <div className="mt-3 flex items-center gap-2">
                       <button
@@ -390,7 +391,7 @@ export function SyncBackupModal({
                         className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
                       >
                         {busyDrive && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                        Confirm Load from Drive
+                        {t.syncModal.confirmLoadDrive}
                       </button>
                       <button
                         type="button"
@@ -398,7 +399,7 @@ export function SyncBackupModal({
                         onClick={() => setPendingAction(null)}
                         className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                       >
-                        Cancel
+                        {t.cancel}
                       </button>
                     </div>
                   </div>
@@ -411,7 +412,7 @@ export function SyncBackupModal({
                       className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 disabled:opacity-50 whitespace-nowrap"
                     >
                       <CloudUpload className="h-4 w-4" />
-                      Save to Google Drive
+                      {t.syncModal.saveToDrive}
                     </button>
                     <button
                       type="button"
@@ -420,7 +421,7 @@ export function SyncBackupModal({
                       className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
                     >
                       <CloudDownload className="h-4 w-4" />
-                      Load from Google Drive
+                      {t.syncModal.loadFromDrive}
                     </button>
                   </div>
                 )}
@@ -433,13 +434,10 @@ export function SyncBackupModal({
             <div className="flex items-center gap-2">
               <FileSpreadsheet className="h-4 w-4 text-emerald-600" aria-hidden="true" />
               <h3 className="text-sm font-bold text-slate-900">
-                CSV Export &amp; Import Backup
+                {t.syncModal.csvSectionTitle}
               </h3>
             </div>
-            <p className="text-xs text-slate-500">
-              Download all protocols, PI roles, expiration dates, and 6/3/1.5-month (6-week)
-              reminder statuses as a spreadsheet-ready CSV file, or import a CSV backup.
-            </p>
+            <p className="text-xs text-slate-500">{t.syncModal.csvSectionDesc}</p>
 
             <div className="flex flex-wrap items-center gap-2.5">
               <button
@@ -449,7 +447,7 @@ export function SyncBackupModal({
                 className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap"
               >
                 <Download className="h-4 w-4 text-slate-500" />
-                Export CSV ({projects.length})
+                {t.syncModal.exportCsv(projects.length)}
               </button>
 
               <button
@@ -458,14 +456,14 @@ export function SyncBackupModal({
                   const filename = triggerEmptyCsvTemplateDownload();
                   onNotify(
                     'success',
-                    'Empty CSV template downloaded',
-                    `${filename} — ready to fill in Excel or Google Sheets.`
+                    t.syncModal.toastEmptyCsvDownloaded,
+                    t.syncModal.toastEmptyCsvDownloadedDesc(filename)
                   );
                 }}
                 className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3.5 py-2 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100/70 whitespace-nowrap"
               >
                 <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                Download Empty CSV Template
+                {t.syncModal.downloadEmptyCsv}
               </button>
 
               <button
@@ -474,7 +472,7 @@ export function SyncBackupModal({
                 className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50 whitespace-nowrap"
               >
                 <Upload className="h-4 w-4 text-slate-500" />
-                Import CSV File
+                {t.syncModal.importCsv}
               </button>
               <input
                 ref={fileInputRef}
@@ -487,28 +485,38 @@ export function SyncBackupModal({
 
             <details className="rounded-lg border border-slate-200 bg-slate-50/60 px-3.5 py-2.5">
               <summary className="cursor-pointer text-xs font-semibold text-slate-700 select-none">
-                CSV Column Reference (15 columns for empty database template)
+                {t.syncModal.csvRefSummary}
               </summary>
               <div className="mt-2.5 overflow-x-auto">
                 <table className="w-full border-collapse text-left text-[11px]">
                   <thead>
                     <tr className="border-b border-slate-200 text-slate-500">
-                      <th className="py-1.5 pr-3 font-semibold">Column Header</th>
-                      <th className="py-1.5 pr-3 font-semibold">Required</th>
-                      <th className="py-1.5 font-semibold">Expected Format / Values</th>
+                      <th className="py-1.5 pr-3 font-semibold">
+                        {t.syncModal.csvRefColHeader}
+                      </th>
+                      <th className="py-1.5 pr-3 font-semibold">
+                        {t.syncModal.csvRefColRequired}
+                      </th>
+                      <th className="py-1.5 font-semibold">
+                        {t.syncModal.csvRefColFormat}
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-600">
-                    {CSV_COLUMN_REFERENCE.map((item) => (
+                    {t.syncModal.csvColumns.map((item) => (
                       <tr key={item.column}>
                         <td className="py-1.5 pr-3 font-medium text-slate-900 tabular-nums-mono">
                           {item.column}
                         </td>
                         <td className="py-1.5 pr-3 whitespace-nowrap">
                           {item.required ? (
-                            <span className="font-semibold text-red-600">Required</span>
+                            <span className="font-semibold text-red-600">
+                              {t.required}
+                            </span>
                           ) : (
-                            <span className="text-slate-400">Optional</span>
+                            <span className="text-slate-400">
+                              {language === 'zh-TW' ? '選填' : 'Optional'}
+                            </span>
                           )}
                         </td>
                         <td className="py-1.5">{item.format}</td>
@@ -522,7 +530,10 @@ export function SyncBackupModal({
             {csvPreview && (
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
                 <p className="text-xs font-semibold text-slate-900">
-                  Parsed {csvPreview.projects.length} project(s) from {csvPreview.fileName}
+                  {t.syncModal.csvParsed(
+                    csvPreview.projects.length,
+                    csvPreview.fileName
+                  )}
                 </p>
                 {csvPreview.warnings.length > 0 && (
                   <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-amber-800">
@@ -542,7 +553,7 @@ export function SyncBackupModal({
                         }}
                         className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
                       >
-                        Merge into Existing ({csvPreview.projects.length})
+                        {t.syncModal.mergeExisting(csvPreview.projects.length)}
                       </button>
                       <button
                         type="button"
@@ -551,13 +562,15 @@ export function SyncBackupModal({
                           setCsvPreview(null);
                           onNotify(
                             'success',
-                            'CSV imported',
-                            `Replaced portfolio with ${csvPreview.projects.length} project(s).`
+                            t.syncModal.toastCsvImported,
+                            t.syncModal.toastCsvImportedDesc(
+                              csvPreview.projects.length
+                            )
                           );
                         }}
                         className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
                       >
-                        Replace All Local Projects
+                        {t.syncModal.replaceAll}
                       </button>
                     </>
                   )}
@@ -566,7 +579,7 @@ export function SyncBackupModal({
                     onClick={() => setCsvPreview(null)}
                     className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                   >
-                    Dismiss
+                    {t.syncModal.dismiss}
                   </button>
                 </div>
               </div>
@@ -576,24 +589,19 @@ export function SyncBackupModal({
           {/* 3. Private PI Workspace Management */}
           <section className="space-y-3 border-t border-slate-100 pt-5">
             <h3 className="text-sm font-bold text-slate-900">
-              Private PI Workspace Data
+              {t.syncModal.workspaceSectionTitle}
             </h3>
             <p className="text-xs text-slate-500">
-              Currently storing{' '}
-              <strong className="text-slate-700 tabular-nums-mono">
-                {projects.length}
-              </strong>{' '}
-              isolated IRB protocol(s) under your PI account. Other PIs cannot view these
-              records.
+              {t.syncModal.workspaceSectionDesc(projects.length)}
             </p>
 
             {pendingAction?.type === 'clear-local' ? (
               <div className="rounded-lg border border-red-200 bg-red-50 p-3.5">
                 <p className="text-xs font-semibold text-red-900">
-                  Clear all {projects.length} IRB project(s) from your workspace?
+                  {t.syncModal.clearAllConfirmTitle(projects.length)}
                 </p>
                 <p className="mt-1 text-xs text-red-800/90">
-                  Consider exporting a CSV or saving to Google Drive first.
+                  {t.syncModal.clearAllConfirmDesc}
                 </p>
                 <div className="mt-3 flex items-center gap-2">
                   <button
@@ -604,25 +612,24 @@ export function SyncBackupModal({
                     }}
                     className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
                   >
-                    Confirm Clear All
+                    {t.syncModal.confirmClearAll}
                   </button>
                   <button
                     type="button"
                     onClick={() => setPendingAction(null)}
                     className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                   >
-                    Cancel
+                    {t.cancel}
                   </button>
                 </div>
               </div>
             ) : pendingAction?.type === 'restore-samples' ? (
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
                 <p className="text-xs font-semibold text-slate-900">
-                  Load default example IRB projects?
+                  {t.syncModal.restoreSamplesTitle}
                 </p>
                 <p className="mt-1 text-xs text-slate-600">
-                  This replaces the current local list with 6 example protocols spanning
-                  Approved, Under Review, and Preparation stages.
+                  {t.syncModal.restoreSamplesDesc}
                 </p>
                 <div className="mt-3 flex items-center gap-2">
                   <button
@@ -633,14 +640,14 @@ export function SyncBackupModal({
                     }}
                     className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
                   >
-                    Confirm Load Examples
+                    {t.syncModal.confirmLoadExamples}
                   </button>
                   <button
                     type="button"
                     onClick={() => setPendingAction(null)}
                     className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                   >
-                    Cancel
+                    {t.cancel}
                   </button>
                 </div>
               </div>
@@ -652,7 +659,7 @@ export function SyncBackupModal({
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  Load Sample Protocols
+                  {t.syncModal.loadSampleProtocols}
                 </button>
                 <button
                   type="button"
@@ -661,7 +668,7 @@ export function SyncBackupModal({
                   className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  Clear Local Data
+                  {t.syncModal.clearAllData}
                 </button>
               </div>
             )}
@@ -676,7 +683,7 @@ export function SyncBackupModal({
             onClick={onClose}
             className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
           >
-            Done
+            {t.done}
           </button>
         </div>
       </div>

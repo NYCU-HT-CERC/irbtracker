@@ -54,21 +54,21 @@ import { ReminderEmailModal } from './components/ReminderEmailModal';
 import { SyncBackupModal } from './components/SyncBackupModal';
 import { PIConsentView } from './components/PIConsentView';
 import { PIAuthPortal } from './components/PIAuthPortal';
+import { LanguageSwitcher } from './components/LanguageSwitcher';
+import { useLanguage } from './i18n/LanguageContext';
 
-const STATUS_TABS: Array<{ key: SummaryFilter; label: string }> = [
-  { key: 'all', label: 'All Projects' },
-  { key: 'Preparation', label: 'Preparation' },
-  { key: 'Under Review', label: 'Under Review' },
-  { key: 'Approved / Active', label: 'Approved / Active' },
+const STATUS_TAB_KEYS: SummaryFilter[] = [
+  'all',
+  'Preparation',
+  'Under Review',
+  'Approved / Active',
 ];
 
-const ROLE_TABS: Array<{ key: PIRoleFilter; label: string }> = [
-  { key: 'all', label: 'All Roles' },
-  { key: 'PI', label: 'PI' },
-  { key: 'Co-PI', label: 'Co-PI' },
-];
+const ROLE_TAB_KEYS: PIRoleFilter[] = ['all', 'PI', 'Co-PI'];
 
 export default function App() {
+  const { language, t } = useLanguage();
+
   // Primary PI Auth & Isolated Profile State
   const [authReady, setAuthReady] = useState(false);
   const [piUser, setPiUser] = useState<User | null>(null);
@@ -185,14 +185,14 @@ export default function App() {
         setProjectsLoading(false);
         pushToast(
           'error',
-          'Could not sync IRB projects',
-          'Please verify your connection and try refreshing.'
+          t.toasts.syncProjectsError,
+          t.toasts.syncProjectsErrorDesc
         );
       }
     );
 
     return () => unsubscribe();
-  }, [piUser, piProfile?.consented, pushToast]);
+  }, [piUser, piProfile?.consented, pushToast, t.toasts.syncProjectsError, t.toasts.syncProjectsErrorDesc]);
 
   // 4. Track in-memory Gmail & Google Drive access token from the PI's single Google Sign-In
   useEffect(() => {
@@ -210,15 +210,15 @@ export default function App() {
       const result = await refreshWorkspaceAccessToken();
       pushToast(
         'success',
-        'Google Drive connected',
-        `Drive backup active for ${result.user.email || result.user.displayName || 'your Google account'}.`
+        t.toasts.driveConnected,
+        t.toasts.driveConnectedDesc(
+          result.user.email || result.user.displayName || 'Google'
+        )
       );
     } catch (err) {
       const msg =
-        err instanceof Error
-          ? err.message
-          : 'Could not connect Google Drive backup.';
-      pushToast('error', 'Google Drive connection unsuccessful', msg);
+        err instanceof Error ? err.message : t.toasts.tryAgain;
+      pushToast('error', t.toasts.driveConnectFailed, msg);
     } finally {
       setIsRefreshingWorkspace(false);
     }
@@ -233,11 +233,11 @@ export default function App() {
       setSearchQuery('');
       pushToast(
         'info',
-        forNewRegistration ? 'Ready to register another PI' : 'Signed out',
-        'Sign in with another Google account to open or register a separate workspace.'
+        forNewRegistration ? t.toasts.readyRegisterAnother : t.toasts.signedOut,
+        t.toasts.signedOutDesc
       );
     } catch {
-      pushToast('error', 'Sign-out failed', 'Please try again.');
+      pushToast('error', t.toasts.signOutFailed, t.toasts.tryAgain);
     }
   };
 
@@ -254,8 +254,8 @@ export default function App() {
     }
     pushToast(
       'success',
-      'Private PI workspace created',
-      `Welcome, ${profile.piName}.`
+      t.toasts.workspaceCreated,
+      t.toasts.welcome(profile.piName)
     );
   };
 
@@ -270,9 +270,9 @@ export default function App() {
       await updatePIProfileDoc(piUser.uid, merged);
       setPiProfile(merged);
       setConsentModalOpen(false);
-      pushToast('success', 'PI registration updated', `Saved for ${merged.piName}.`);
+      pushToast('success', t.toasts.piUpdated, t.toasts.savedFor(merged.piName));
     } catch {
-      pushToast('error', 'Could not update PI profile', 'Please try again.');
+      pushToast('error', t.toasts.piUpdateFailed, t.toasts.tryAgain);
     }
   };
 
@@ -390,14 +390,14 @@ export default function App() {
       setEditingProject(null);
       pushToast(
         'success',
-        exists ? 'Project updated' : 'IRB project added',
+        exists ? t.toasts.projectUpdated : t.toasts.projectAdded,
         `${saved.title} (${saved.protocolCode})`
       );
     } catch {
       pushToast(
         'error',
-        'Could not save project',
-        'Please check your inputs and try again.'
+        t.toasts.projectSaveFailed,
+        t.toasts.projectSaveFailedDesc
       );
     }
   };
@@ -411,11 +411,11 @@ export default function App() {
       setEditingProject(null);
       pushToast(
         'info',
-        'Project removed',
+        t.toasts.projectRemoved,
         target ? `${target.title} (${target.protocolCode})` : undefined
       );
     } catch {
-      pushToast('error', 'Could not delete project');
+      pushToast('error', t.toasts.projectDeleteFailed);
     }
   };
 
@@ -439,7 +439,7 @@ export default function App() {
     try {
       await updatePIProjectRemindersDoc(piUser.uid, projectId, updatedReminders);
     } catch {
-      pushToast('error', 'Could not update reminder status');
+      pushToast('error', t.toasts.reminderUpdateFailed);
     }
   };
 
@@ -457,7 +457,7 @@ export default function App() {
     try {
       await updatePIProjectRemindersDoc(piUser.uid, projectId, updatedReminders);
     } catch {
-      pushToast('error', 'Could not reset reminder status');
+      pushToast('error', t.toasts.reminderResetFailed);
     }
   };
 
@@ -466,7 +466,7 @@ export default function App() {
     try {
       await batchReplaceAllPIProjects(piUser.uid, projects, incoming);
     } catch {
-      pushToast('error', 'Could not replace projects in your workspace');
+      pushToast('error', t.toasts.replaceFailed);
     }
   };
 
@@ -476,11 +476,11 @@ export default function App() {
       await batchMergePIProjects(piUser.uid, projects, incoming);
       pushToast(
         'success',
-        'CSV records merged',
-        `Merged ${incoming.length} project(s) into your private IRB portfolio.`
+        t.toasts.csvMerged,
+        t.toasts.csvMergedDesc(incoming.length)
       );
     } catch {
-      pushToast('error', 'Could not merge CSV projects');
+      pushToast('error', t.toasts.csvMergeFailed);
     }
   };
 
@@ -496,7 +496,7 @@ export default function App() {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#F8FAFC] text-slate-600">
         <Loader2 className="h-6 w-6 animate-spin text-indigo-600" />
-        <p className="mt-3 text-sm font-medium">Loading private PI workspace...</p>
+        <p className="mt-3 text-sm font-medium">{t.loadingWorkspace}</p>
       </div>
     );
   }
@@ -522,16 +522,21 @@ export default function App() {
         <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[26px]">
-              IRB Project Overview
+              {t.appTitle}
             </h1>
             <p className="mt-1 text-sm text-slate-500">
-              PI: <span className="font-semibold text-slate-800">{piProfile.piName}</span>
+              {t.header.piPrefix}{' '}
+              <span className="font-semibold text-slate-800">{piProfile.piName}</span>
               {piProfile.institution ? ` · ${piProfile.institution}` : ''}
-              {' · '}Registered {formatShortTimestamp(piProfile.consentedAt)}
+              {' · '}
+              {t.header.registeredPrefix}{' '}
+              {formatShortTimestamp(piProfile.consentedAt, language)}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <LanguageSwitcher />
+
             <button
               type="button"
               onClick={() => setSyncModalOpen(true)}
@@ -544,12 +549,12 @@ export default function App() {
               {isGoogleConnected ? (
                 <>
                   <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-                  <span>Drive Connected</span>
+                  <span>{t.header.driveConnected}</span>
                 </>
               ) : (
                 <>
                   <Cloud className="h-4 w-4 text-slate-500" aria-hidden="true" />
-                  <span>Backup &amp; CSV</span>
+                  <span>{t.header.backupAndCsv}</span>
                 </>
               )}
             </button>
@@ -563,17 +568,17 @@ export default function App() {
               className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 whitespace-nowrap"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>New IRB Project</span>
+              <span>{t.header.newProject}</span>
             </button>
 
             <button
               type="button"
               onClick={() => void handlePISignOut(false)}
-              title="Sign out to switch PI accounts"
+              title={t.header.signOutTitle}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
-              <span>Sign Out</span>
+              <span>{t.header.signOut}</span>
             </button>
           </div>
         </header>
@@ -590,20 +595,28 @@ export default function App() {
         {/* Filter & Search Toolbar */}
         <div className="mt-6 flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3.5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
-            {STATUS_TABS.map((tab) => {
-              const isSelected = activeFilter === tab.key;
+            {STATUS_TAB_KEYS.map((key) => {
+              const isSelected = activeFilter === key;
+              const label =
+                key === 'all'
+                  ? t.toolbar.allProjects
+                  : key === 'Preparation' ||
+                    key === 'Under Review' ||
+                    key === 'Approved / Active'
+                  ? t.statusLabels[key]
+                  : key;
               return (
                 <button
-                  key={tab.key}
+                  key={key}
                   type="button"
-                  onClick={() => setActiveFilter(tab.key)}
+                  onClick={() => setActiveFilter(key)}
                   className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                     isSelected
                       ? 'bg-slate-900 text-white'
                       : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
                   }`}
                 >
-                  {tab.label}
+                  {label}
                 </button>
               );
             })}
@@ -620,8 +633,8 @@ export default function App() {
               >
                 <span>
                   {activeFilter === 'expiring30'
-                    ? 'Expiring < 30 Days'
-                    : 'Expiring < 60 Days'}
+                    ? t.summary.expiring30
+                    : t.summary.expiring60}
                 </span>
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -636,22 +649,26 @@ export default function App() {
             <div
               className="inline-flex items-center rounded-lg bg-slate-100/80 p-0.5"
               role="group"
-              aria-label="Filter by PI role"
+              aria-label={t.toolbar.filterByRoleAria}
             >
-              {ROLE_TABS.map((roleTab) => {
-                const active = piRoleFilter === roleTab.key;
+              {ROLE_TAB_KEYS.map((roleKey) => {
+                const active = piRoleFilter === roleKey;
+                const roleLabel =
+                  roleKey === 'all'
+                    ? t.toolbar.allRoles
+                    : t.roleShortLabels[roleKey];
                 return (
                   <button
-                    key={roleTab.key}
+                    key={roleKey}
                     type="button"
-                    onClick={() => setPiRoleFilter(roleTab.key)}
+                    onClick={() => setPiRoleFilter(roleKey)}
                     className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                       active
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    {roleTab.label}
+                    {roleLabel}
                   </button>
                 );
               })}
@@ -662,10 +679,10 @@ export default function App() {
               <select
                 value={responsibleFilter}
                 onChange={(e) => setResponsibleFilter(e.target.value)}
-                aria-label="Filter by responsible person"
+                aria-label={t.toolbar.filterByResponsibleAria}
                 className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
               >
-                <option value="all">All Responsible</option>
+                <option value="all">{t.toolbar.allResponsible}</option>
                 {knownResponsibles.map((person) => (
                   <option key={person.name} value={person.name}>
                     {person.name}
@@ -685,8 +702,8 @@ export default function App() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search project, ID, or responsible..."
-              aria-label="Search IRB projects"
+              placeholder={t.toolbar.searchPlaceholder}
+              aria-label={t.toolbar.searchAria}
               className="w-full rounded-lg border border-slate-200 bg-white py-2 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
             />
           </div>
@@ -697,7 +714,7 @@ export default function App() {
           {projectsLoading ? (
             <div className="rounded-xl border border-slate-200 bg-white px-6 py-16 text-center text-slate-500">
               <Loader2 className="mx-auto h-5 w-5 animate-spin text-indigo-600" />
-              <p className="mt-2.5 text-sm">Loading your private IRB portfolio...</p>
+              <p className="mt-2.5 text-sm">{t.loadingPortfolio}</p>
             </div>
           ) : (
             <ProjectTable
@@ -725,16 +742,8 @@ export default function App() {
 
         {/* Quiet Footer */}
         <footer className="mt-6 flex flex-col items-start justify-between gap-2 border-t border-slate-200/80 pt-4 text-xs text-slate-500 sm:flex-row sm:items-center">
-          <p>
-            Showing{' '}
-            <span className="font-medium text-slate-700 tabular-nums-mono">
-              {displayedProjects.length}
-            </span>{' '}
-            of{' '}
-            <span className="font-medium text-slate-700 tabular-nums-mono">
-              {projects.length}
-            </span>{' '}
-            projects
+          <p className="tabular-nums-mono">
+            {t.footer.showing(displayedProjects.length, projects.length)}
           </p>
           <div className="flex flex-wrap items-center gap-4">
             <button
@@ -743,7 +752,7 @@ export default function App() {
               className="inline-flex items-center gap-1.5 font-medium text-slate-600 transition-colors hover:text-indigo-600"
             >
               <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
-              Register Another PI
+              {t.footer.registerAnotherPI}
             </button>
             <button
               type="button"
@@ -751,7 +760,7 @@ export default function App() {
               className="inline-flex items-center gap-1.5 font-medium text-slate-600 transition-colors hover:text-indigo-600"
             >
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              PI Profile &amp; Consent
+              {t.footer.piProfileConsent}
             </button>
             <button
               type="button"
@@ -759,33 +768,33 @@ export default function App() {
                 const file = triggerEmptyCsvTemplateDownload();
                 pushToast(
                   'success',
-                  'Empty CSV template downloaded',
-                  `${file} — ready to fill and import.`
+                  t.toasts.emptyCsvDownloaded,
+                  t.toasts.emptyCsvDownloadedDesc(file)
                 );
               }}
               className="inline-flex items-center gap-1.5 font-medium text-slate-600 transition-colors hover:text-indigo-600"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              Empty CSV Template
+              {t.footer.emptyCsvTemplate}
             </button>
             <button
               type="button"
               onClick={() => {
                 const file = triggerCsvDownload(projects);
-                pushToast('success', 'CSV backup downloaded', file);
+                pushToast('success', t.toasts.csvBackupDownloaded, file);
               }}
               disabled={projects.length === 0}
               className="inline-flex items-center gap-1.5 font-medium text-slate-600 transition-colors hover:text-indigo-600 disabled:opacity-40"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              Export CSV
+              {t.footer.exportCsv}
             </button>
             <button
               type="button"
               onClick={() => setSyncModalOpen(true)}
               className="font-medium text-slate-600 transition-colors hover:text-indigo-600"
             >
-              Google Drive &amp; Import Backup
+              {t.footer.driveAndImportBackup}
             </button>
           </div>
         </footer>
@@ -842,12 +851,12 @@ export default function App() {
         onMergeProjects={(incoming) => void handleMergeCsvProjects(incoming)}
         onRestoreSampleData={() => {
           void handleReplaceProjects(createSeedProjects()).then(() => {
-            pushToast('info', 'Loaded 6 example IRB protocols into your workspace');
+            pushToast('info', t.toasts.loadedSamples);
           });
         }}
         onClearAllProjects={() => {
           void handleReplaceProjects([]).then(() => {
-            pushToast('info', 'Cleared all projects from your workspace');
+            pushToast('info', t.toasts.clearedAll);
           });
         }}
         onNotify={pushToast}

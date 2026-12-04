@@ -15,8 +15,8 @@ import {
   getDaysRemaining,
   getMilestoneState,
   getVisibleMilestones,
-  MILESTONE_META,
 } from '../utils/irbHelpers';
+import { useLanguage } from '../i18n/LanguageContext';
 
 interface ProjectTableProps {
   projects: IRBProject[];
@@ -45,19 +45,17 @@ export function ProjectTable({
   onResetFilters,
   onCreateProject,
 }: ProjectTableProps) {
+  const { language, t } = useLanguage();
+
   if (projects.length === 0) {
     const isFilteredEmpty = totalCount > 0;
     return (
       <div className="rounded-xl border border-slate-200 bg-white px-6 py-16 text-center">
         <p className="text-base font-semibold text-slate-900">
-          {isFilteredEmpty
-            ? 'No IRB projects match the current filter'
-            : 'No IRB projects recorded yet'}
+          {isFilteredEmpty ? t.table.emptyFilteredTitle : t.table.emptyInitialTitle}
         </p>
         <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-500">
-          {isFilteredEmpty
-            ? 'Adjust your status selection, PI role filter, or search query to see other protocols.'
-            : 'Add your first IRB protocol to start tracking approval status, expiration dates, and 6-, 3-, and 1.5-month (6-week) renewal reminders.'}
+          {isFilteredEmpty ? t.table.emptyFilteredBody : t.table.emptyInitialBody}
         </p>
         <div className="mt-5 flex items-center justify-center gap-3">
           {isFilteredEmpty ? (
@@ -67,7 +65,7 @@ export function ProjectTable({
               className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap"
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              Reset Filters
+              {t.table.resetFilters}
             </button>
           ) : (
             <button
@@ -76,7 +74,7 @@ export function ProjectTable({
               className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-indigo-700 whitespace-nowrap"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
-              New IRB Project
+              {t.header.newProject}
             </button>
           )}
         </div>
@@ -91,25 +89,35 @@ export function ProjectTable({
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
               <th scope="col" className="min-w-[280px] py-3.5 pr-3 pl-5">
-                PROJECT NAME <span className="normal-case">and</span> ID
+                {t.table.colProjectNameAndId.connector ? (
+                  <>
+                    {t.table.colProjectNameAndId.main}{' '}
+                    <span className="normal-case">
+                      {t.table.colProjectNameAndId.connector}
+                    </span>{' '}
+                    {t.table.colProjectNameAndId.idPart}
+                  </>
+                ) : (
+                  t.table.colProjectNameAndId.main
+                )}
               </th>
               <th scope="col" className="w-[1%] px-2.5 py-3.5 whitespace-nowrap">
-                Status
+                {t.table.colStatus}
               </th>
               <th scope="col" className="w-[1%] px-3 py-3.5 whitespace-nowrap">
-                Responsible
+                {t.table.colResponsible}
               </th>
               <th scope="col" className="w-[1%] px-2.5 py-3.5 whitespace-nowrap">
-                PI Role
+                {t.table.colPiRole}
               </th>
               <th scope="col" className="w-[1%] px-3 py-3.5 whitespace-nowrap">
                 <button
                   type="button"
                   onClick={onToggleSortDirection}
                   className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-slate-600 uppercase transition-colors hover:text-slate-900 whitespace-nowrap"
-                  title="Toggle expiration date sort order"
+                  title={t.table.toggleSortTitle}
                 >
-                  <span>Expiration</span>
+                  <span>{t.table.colExpiration}</span>
                   {sortDirection === 'asc' ? (
                     <ArrowUp className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
                   ) : (
@@ -118,13 +126,13 @@ export function ProjectTable({
                 </button>
               </th>
               <th scope="col" className="w-[1%] px-3 py-3.5 whitespace-nowrap">
-                Automated Reminders
+                {t.table.colReminders}
               </th>
               <th
                 scope="col"
                 className="w-[1%] py-3.5 pr-5 pl-2.5 text-right whitespace-nowrap"
               >
-                Actions
+                {t.table.colActions}
               </th>
             </tr>
           </thead>
@@ -140,10 +148,10 @@ export function ProjectTable({
                 daysRemaining === null
                   ? null
                   : daysRemaining < 0
-                  ? `${Math.abs(daysRemaining)} days overdue`
+                  ? t.table.daysOverdue(Math.abs(daysRemaining))
                   : daysRemaining === 0
-                  ? 'Expires today'
-                  : `${daysRemaining} days remaining`;
+                  ? t.table.expiresToday
+                  : t.table.daysRemaining(daysRemaining);
 
               const countdownColor =
                 daysRemaining === null
@@ -183,7 +191,7 @@ export function ProjectTable({
                     <span
                       className={`inline-block rounded-md px-2 py-0.5 text-[11px] font-medium ${statusColor}`}
                     >
-                      {project.status}
+                      {t.statusLabels[project.status]}
                     </span>
                   </td>
 
@@ -210,7 +218,7 @@ export function ProjectTable({
                           : 'border-slate-200 bg-slate-50 text-slate-600'
                       }`}
                     >
-                      {project.piRole}
+                      {t.roleShortLabels[project.piRole]}
                     </span>
                   </td>
 
@@ -223,7 +231,9 @@ export function ProjectTable({
                             className="h-3.5 w-3.5 text-slate-400"
                             aria-hidden="true"
                           />
-                          <span>{formatDisplayDate(project.expirationDate)}</span>
+                          <span>
+                            {formatDisplayDate(project.expirationDate, language)}
+                          </span>
                         </div>
                         {countdownText && (
                           <p
@@ -235,7 +245,7 @@ export function ProjectTable({
                       </div>
                     ) : (
                       <span className="text-sm italic text-slate-400">
-                        Not applicable
+                        {t.notApplicable}
                       </span>
                     )}
                   </td>
@@ -247,7 +257,6 @@ export function ProjectTable({
                         {visibleMilestones.map((milestone) => {
                           const state = getMilestoneState(project, milestone);
                           const record = project.reminders[milestone];
-                          const meta = MILESTONE_META[milestone];
 
                           return (
                             <div
@@ -255,10 +264,12 @@ export function ProjectTable({
                               className="flex items-center gap-2 whitespace-nowrap"
                             >
                               <span
-                                className={`w-[38px] text-xs font-semibold ${MILESTONE_LABEL_STYLE[milestone]}`}
-                                title={meta.label}
+                                className={`${
+                                  language === 'zh-TW' ? 'w-[52px]' : 'w-[38px]'
+                                } text-xs font-semibold ${MILESTONE_LABEL_STYLE[milestone]}`}
+                                title={t.milestoneFullLabels[milestone]}
                               >
-                                {meta.shortLabel}
+                                {t.milestoneShortLabels[milestone]}
                               </span>
 
                               {state === 'sent' ? (
@@ -267,8 +278,10 @@ export function ProjectTable({
                                   onClick={() => onOpenReminder(project, milestone)}
                                   title={
                                     record.sentAt
-                                      ? `Sent on ${formatShortTimestamp(record.sentAt)} — click to view or resend`
-                                      : 'Sent — click to view or resend'
+                                      ? t.table.sentTooltipWithDate(
+                                          formatShortTimestamp(record.sentAt, language)
+                                        )
+                                      : t.table.sentTooltipNoDate
                                   }
                                   className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 whitespace-nowrap"
                                 >
@@ -276,7 +289,7 @@ export function ProjectTable({
                                     className="h-3.5 w-3.5"
                                     aria-hidden="true"
                                   />
-                                  <span>Sent</span>
+                                  <span>{t.table.sent}</span>
                                 </button>
                               ) : (
                                 <button
@@ -290,7 +303,7 @@ export function ProjectTable({
                                   }`}
                                 >
                                   <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                                  <span>Remind to Send</span>
+                                  <span>{t.table.remindToSend}</span>
                                 </button>
                               )}
                             </div>
@@ -300,14 +313,14 @@ export function ProjectTable({
                     ) : isApprovedWithDate ? (
                       <div className="flex items-center gap-3 whitespace-nowrap">
                         <span className="text-xs font-medium text-emerald-700">
-                          No reminder due yet
+                          {t.table.noReminderDueYet}
                         </span>
                         <button
                           type="button"
                           onClick={() => onOpenReminder(project, '6m')}
                           className="text-xs font-medium text-slate-400 underline-offset-2 transition-colors hover:text-indigo-600 hover:underline"
                         >
-                          Send 6 M early
+                          {t.table.send6MEarly}
                         </button>
                       </div>
                     ) : (
@@ -320,12 +333,12 @@ export function ProjectTable({
                     <button
                       type="button"
                       onClick={() => onEditProject(project)}
-                      aria-label={`Edit ${project.title}`}
-                      title="Edit project"
+                      aria-label={t.table.editProjectAria(project.title)}
+                      title={t.table.editProjectTitle}
                       className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-transparent px-2 text-xs font-medium text-slate-500 transition-colors hover:border-slate-200 hover:bg-white hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600"
                     >
                       <Pencil className="h-4 w-4" aria-hidden="true" />
-                      <span className="hidden 2xl:inline">Edit</span>
+                      <span className="hidden 2xl:inline">{t.edit}</span>
                     </button>
                   </td>
                 </tr>
