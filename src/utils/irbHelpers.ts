@@ -1,11 +1,14 @@
 import {
   IRBProject,
   MilestoneVisualState,
+  PIConsentProfile,
   ReminderMilestone,
   ReminderRecord,
 } from '../types/irb';
 
 export const STORAGE_KEY = 'irb_portfolio_projects_v1';
+export const PI_PROFILE_STORAGE_KEY = 'irb_portfolio_pi_profile_v1';
+export const CURRENT_CONSENT_VERSION = '1.0';
 
 export const MILESTONE_ORDER: ReminderMilestone[] = ['6m', '3m', '1m'];
 
@@ -348,6 +351,99 @@ export function createSeedProjects(): IRBProject[] {
   ];
 }
 
+const VALID_STATUSES = new Set<IRBProject['status']>([
+  'Approved / Active',
+  'Under Review',
+  'Preparation',
+]);
+
+const VALID_PI_ROLES = new Set<IRBProject['piRole']>(['PI', 'Co-PI']);
+
+function clampString(value: unknown, maxLen: number): string {
+  if (typeof value !== 'string') return '';
+  return value.trim().slice(0, maxLen);
+}
+
+function sanitizeReminderRecord(raw: unknown): ReminderRecord {
+  if (!raw || typeof raw !== 'object') {
+    return createEmptyReminder();
+  }
+  const obj = raw as Record<string, unknown>;
+  const sent = Boolean(obj.sent);
+  const sentAt =
+    sent && typeof obj.sentAt === 'string' && obj.sentAt.trim()
+      ? obj.sentAt.trim().slice(0, 64)
+      : null;
+  const sentTo =
+    sent && typeof obj.sentTo === 'string' && obj.sentTo.trim()
+      ? obj.sentTo.trim().slice(0, 254)
+      : null;
+  return { sent, sentAt, sentTo };
+}
+
+export function sanitizeIRBProject(raw: unknown, fallbackIndex = 0): IRBProject | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+
+  const title = clampString(obj.title, 240);
+  if (!title) return null;
+
+  const statusCandidate = clampString(obj.status, 40) as IRBProject['status'];
+  const status: IRBProject['status'] = VALID_STATUSES.has(statusCandidate)
+    ? statusCandidate
+    : 'Preparation';
+
+  const roleCandidate = clampString(obj.piRole, 20) as IRBProject['piRole'];
+  const piRole: IRBProject['piRole'] = VALID_PI_ROLES.has(roleCandidate)
+    ? roleCandidate
+    : 'PI';
+
+  const rawExp = clampString(obj.expirationDate, 20);
+  const expirationDate = rawExp && parseLocalIsoDate(rawExp) ? rawExp : null;
+
+  const rawApproval = clampString(obj.approvalDate, 20);
+  const approvalDate = rawApproval && parseLocalIsoDate(rawApproval) ? rawApproval : null;
+
+  const rawReminders =
+    obj.reminders && typeof obj.reminders === 'object'
+      ? (obj.reminders as Record<string, unknown>)
+      : {};
+
+  return {
+    id:
+      clampString(obj.id, 120) ||
+      `prj-${Date.now()}-${fallbackIndex}-${Math.random().toString(36).slice(2, 7)}`,
+    protocolCode:
+      clampString(obj.protocolCode, 60) ||
+      `PRJ-${String(fallbackIndex + 1).padStart(4, '0')}`,
+    title,
+    status,
+    responsibleName: clampString(obj.responsibleName, 160) || 'Unassigned',
+    responsibleEmail: clampString(obj.responsibleEmail, 254),
+    piRole,
+    expirationDate,
+    approvalDate,
+    notes: clampString(obj.notes, 2000),
+    reminders: {
+      '6m': sanitizeReminderRecord(rawReminders['6m']),
+      '3m': sanitizeReminderRecord(rawReminders['3m']),
+      '1m': sanitizeReminderRecord(rawReminders['1m']),
+    },
+    updatedAt: clampString(obj.updatedAt, 64) || new Date().toISOString(),
+  };
+}
+
+export function sanitizeIRBProjectList(raw: unknown): IRBProject[] | null {
+  if (!Array.isArray(raw)) return null;
+  const sanitized: IRBProject[] = [];
+  const limit = Math.min(raw.length, 5000);
+  for (let i = 0; i < limit; i++) {
+    const project = sanitizeIRBProject(raw[i], i);
+    if (project) sanitized.push(project);
+  }
+  return sanitized;
+}
+
 export function loadProjectsFromLocalStorage(): IRBProject[] {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -356,11 +452,12 @@ export function loadProjectsFromLocalStorage(): IRBProject[] {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
       return seeded;
     }
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
+    const parsed: unknown = JSON.parse(raw);
+    const sanitized = sanitizeIRBProjectList(parsed);
+    if (!sanitized) {
       return createSeedProjects();
     }
-    return parsed as IRBProject[];
+    return sanitized;
   } catch {
     return createSeedProjects();
   }
@@ -371,5 +468,50 @@ export function saveProjectsToLocalStorage(projects: IRBProject[]): void {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
   } catch (err) {
     console.error('Failed to persist IRB projects to localStorage:', err);
+  }
+}
+
+export function sanitizePIProfile(raw: unknown): PIConsentProfile | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const piName = clampString(obj.piName, 160);
+  const piEmail = clampString(obj.piEmail, 254);
+  const institution = clampString(obj.institution, 200);
+  const consented = obj.consented === true;
+  const consentedAt = clampString(obj.consentedAt, 64);
+  const consentVersion = clampString(obj.consentVersion, 20) || CURRENT_CONSENT_VERSION;
+
+  if (!piName || !consented || !consentedAt) return null;
+
+  return {
+    piName,
+    piEmail,
+    institution,
+    consented: true,
+    consentedAt,
+    consentVersion,
+  };
+}
+
+export function loadPIProfileFromLocalStorage(): PIConsentProfile | null {
+  try {
+    const raw = window.localStorage.getItem(PI_PROFILE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    return sanitizePIProfile(parsed);
+  } catch {
+    return null;
+  }
+}
+
+export function savePIProfileToLocalStorage(profile: PIConsentProfile | null): void {
+  try {
+    if (!profile) {
+      window.localStorage.removeItem(PI_PROFILE_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(PI_PROFILE_STORAGE_KEY, JSON.stringify(profile));
+    }
+  } catch (err) {
+    console.error('Failed to persist PI profile to localStorage:', err);
   }
 }

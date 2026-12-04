@@ -50,3 +50,12 @@ export interface ToastMessage {
   title: string;
   description?: string;
 }
+
+export interface PIConsentProfile {
+  piName: string;
+  piEmail: string;
+  institution: string;
+  consented: boolean;
+  consentedAt: string;
+  consentVersion: string;
+}

@@ -7,7 +7,8 @@ import {
   User,
 } from 'firebase/auth';
 import firebaseConfig from '../../firebase-applet-config.json';
-import { DriveBackupMetadata, IRBProject } from '../types/irb';
+import { DriveBackupMetadata, IRBProject, PIConsentProfile } from '../types/irb';
+import { sanitizeIRBProjectList, sanitizePIProfile } from '../utils/irbHelpers';
 
 export const SCOPES = [
   'https://www.googleapis.com/auth/gmail.send',
@@ -15,6 +16,9 @@ export const SCOPES = [
 ];
 
 export const DRIVE_BACKUP_FILENAME = 'IRB_Portfolio_Tracker_Data.json';
+
+const EMAIL_REGEX = /^[^\s@<>()[\]\\,;:"\r\n]+@[^\s@<>()[\]\\,;:"\r\n]+\.[^\s@<>()[\]\\,;:"\r\n]+$/;
+const DRIVE_FILE_ID_REGEX = /^[a-zA-Z0-9_-]{10,128}$/;
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -73,6 +77,43 @@ export const logout = async (): Promise<void> => {
 };
 
 /**
+ * Strip CR/LF control characters to prevent MIME header injection.
+ */
+function sanitizeHeaderValue(value: string): string {
+  return value.replace(/[\r\n]+/g, ' ').trim();
+}
+
+function validateAndSanitizeEmail(raw: string): string {
+  if (/[\r\n]/.test(raw)) {
+    throw new Error('Email address contains invalid line breaks.');
+  }
+  const cleaned = raw.trim();
+  if (!EMAIL_REGEX.test(cleaned)) {
+    throw new Error(`Invalid email address: "${cleaned}".`);
+  }
+  return cleaned;
+}
+
+export function parseAndValidateEmailList(raw: string): string[] {
+  if (/[\r\n]/.test(raw)) {
+    throw new Error('CC field contains invalid line breaks.');
+  }
+  const parts = raw
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return parts.map((addr) => validateAndSanitizeEmail(addr));
+}
+
+function validateDriveFileId(fileId: string): string {
+  const trimmed = fileId.trim();
+  if (!DRIVE_FILE_ID_REGEX.test(trimmed)) {
+    throw new Error('Invalid Google Drive file identifier.');
+  }
+  return encodeURIComponent(trimmed);
+}
+
+/**
  * UTF-8 safe Base64URL encoding for Gmail API raw MIME payloads.
  */
 function encodeBase64Url(str: string): string {
@@ -85,11 +126,11 @@ function encodeBase64Url(str: string): string {
 }
 
 function encodeRfc2047Subject(subject: string): string {
-  // Only encode if non-ASCII characters exist
-  if (/^[\x20-\x7E]*$/.test(subject)) {
-    return subject;
+  const safeSubject = sanitizeHeaderValue(subject);
+  if (/^[\x20-\x7E]*$/.test(safeSubject)) {
+    return safeSubject;
   }
-  const bytes = new TextEncoder().encode(subject);
+  const bytes = new TextEncoder().encode(safeSubject);
   let binary = '';
   for (let i = 0; i < bytes.length; i++) {
     binary += String.fromCharCode(bytes[i]);
@@ -110,10 +151,18 @@ export async function sendGmailReminder(payload: SendGmailPayload): Promise<{ id
     throw new Error('Please sign in with Google to send emails through Gmail.');
   }
 
+  const safeTo = validateAndSanitizeEmail(payload.to);
+  const safeCcList =
+    payload.cc && payload.cc.trim() ? parseAndValidateEmailList(payload.cc) : [];
+  const safeSubject = encodeRfc2047Subject(payload.subject);
+  if (!safeSubject) {
+    throw new Error('Email subject cannot be empty.');
+  }
+
   const headers = [
-    `To: ${payload.to.trim()}`,
-    ...(payload.cc && payload.cc.trim() ? [`Cc: ${payload.cc.trim()}`] : []),
-    `Subject: ${encodeRfc2047Subject(payload.subject.trim())}`,
+    `To: ${safeTo}`,
+    ...(safeCcList.length > 0 ? [`Cc: ${safeCcList.join(', ')}`] : []),
+    `Subject: ${safeSubject}`,
     'MIME-Version: 1.0',
     'Content-Type: text/plain; charset="UTF-8"',
     'Content-Transfer-Encoding: 8bit',
@@ -142,8 +191,7 @@ export async function sendGmailReminder(payload: SendGmailPayload): Promise<{ id
   }
 
   if (!response.ok) {
-    const errText = await response.text().catch(() => '');
-    throw new Error(`Gmail API error (${response.status}): ${errText || response.statusText}`);
+    throw new Error(`Gmail request failed (${response.status} ${response.statusText}).`);
   }
 
   const data = (await response.json()) as { id: string };
@@ -178,8 +226,7 @@ export async function findDriveBackupFile(): Promise<DriveBackupMetadata | null>
   }
 
   if (!response.ok) {
-    const errText = await response.text().catch(() => '');
-    throw new Error(`Google Drive error (${response.status}): ${errText || response.statusText}`);
+    throw new Error(`Google Drive request failed (${response.status} ${response.statusText}).`);
   }
 
   const data = (await response.json()) as {
@@ -199,7 +246,8 @@ export async function findDriveBackupFile(): Promise<DriveBackupMetadata | null>
 
 export async function saveProjectsToDrive(
   projects: IRBProject[],
-  existingFileId?: string | null
+  existingFileId?: string | null,
+  piProfile?: PIConsentProfile | null
 ): Promise<DriveBackupMetadata> {
   const token = getAccessToken();
   if (!token) {
@@ -217,6 +265,7 @@ export async function saveProjectsToDrive(
       schemaVersion: 1,
       savedAt: new Date().toISOString(),
       projectCount: projects.length,
+      piProfile: piProfile ?? null,
       projects,
     },
     null,
@@ -233,8 +282,9 @@ export async function saveProjectsToDrive(
     `--${boundary}--`;
 
   const isUpdate = Boolean(existingFileId);
+  const safeFileId = existingFileId ? validateDriveFileId(existingFileId) : '';
   const endpoint = isUpdate
-    ? `https://www.googleapis.com/upload/drive/v3/files/${existingFileId}?uploadType=multipart&fields=id,name,modifiedTime,size`
+    ? `https://www.googleapis.com/upload/drive/v3/files/${safeFileId}?uploadType=multipart&fields=id,name,modifiedTime,size`
     : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,modifiedTime,size`;
 
   const response = await fetch(endpoint, {
@@ -254,8 +304,7 @@ export async function saveProjectsToDrive(
   }
 
   if (!response.ok) {
-    const errText = await response.text().catch(() => '');
-    throw new Error(`Failed to save to Google Drive (${response.status}): ${errText}`);
+    throw new Error(`Failed to save to Google Drive (${response.status} ${response.statusText}).`);
   }
 
   const saved = (await response.json()) as {
@@ -275,14 +324,19 @@ export async function saveProjectsToDrive(
 
 export async function loadProjectsFromDrive(
   fileId: string
-): Promise<{ projects: IRBProject[]; savedAt?: string }> {
+): Promise<{
+  projects: IRBProject[];
+  piProfile?: PIConsentProfile | null;
+  savedAt?: string;
+}> {
   const token = getAccessToken();
   if (!token) {
     throw new Error('Please sign in with Google to load from Google Drive.');
   }
 
+  const safeFileId = validateDriveFileId(fileId);
   const response = await fetch(
-    `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`,
+    `https://www.googleapis.com/drive/v3/files/${safeFileId}?alt=media`,
     {
       headers: {
         Authorization: `Bearer ${token}`,
@@ -298,19 +352,32 @@ export async function loadProjectsFromDrive(
   }
 
   if (!response.ok) {
-    const errText = await response.text().catch(() => '');
-    throw new Error(`Failed to load backup from Google Drive (${response.status}): ${errText}`);
+    throw new Error(
+      `Failed to load backup from Google Drive (${response.status} ${response.statusText}).`
+    );
   }
 
-  const parsed = (await response.json()) as
-    | { projects?: IRBProject[]; savedAt?: string }
-    | IRBProject[];
+  const parsed: unknown = await response.json();
 
   if (Array.isArray(parsed)) {
-    return { projects: parsed };
+    const sanitized = sanitizeIRBProjectList(parsed);
+    if (sanitized) return { projects: sanitized };
   }
-  if (parsed && Array.isArray(parsed.projects)) {
-    return { projects: parsed.projects, savedAt: parsed.savedAt };
+
+  if (parsed && typeof parsed === 'object' && 'projects' in parsed) {
+    const obj = parsed as {
+      projects?: unknown;
+      piProfile?: unknown;
+      savedAt?: unknown;
+    };
+    const sanitized = sanitizeIRBProjectList(obj.projects);
+    if (sanitized) {
+      return {
+        projects: sanitized,
+        piProfile: sanitizePIProfile(obj.piProfile),
+        savedAt: typeof obj.savedAt === 'string' ? obj.savedAt : undefined,
+      };
+    }
   }
 
   throw new Error('The Google Drive backup file does not contain valid IRB project records.');

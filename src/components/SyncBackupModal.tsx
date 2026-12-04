@@ -15,7 +15,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { DriveBackupMetadata, IRBProject } from '../types/irb';
+import { DriveBackupMetadata, IRBProject, PIConsentProfile } from '../types/irb';
 import {
   DRIVE_BACKUP_FILENAME,
   findDriveBackupFile,
@@ -24,6 +24,7 @@ import {
 } from '../services/googleWorkspace';
 import {
   CSV_COLUMN_REFERENCE,
+  MAX_CSV_FILE_BYTES,
   parseProjectsFromCsv,
   triggerCsvDownload,
   triggerEmptyCsvTemplateDownload,
@@ -33,6 +34,7 @@ import { GoogleSignInButton } from './GoogleSignInButton';
 interface SyncBackupModalProps {
   isOpen: boolean;
   projects: IRBProject[];
+  piProfile: PIConsentProfile | null;
   isGoogleConnected: boolean;
   googleUserName: string | null;
   googleEmail: string | null;
@@ -40,6 +42,7 @@ interface SyncBackupModalProps {
   onGoogleSignIn: () => Promise<void>;
   onGoogleSignOut: () => Promise<void>;
   onReplaceProjects: (projects: IRBProject[]) => void;
+  onRestorePIProfile?: (profile: PIConsentProfile) => void;
   onMergeProjects: (incoming: IRBProject[]) => void;
   onRestoreSampleData: () => void;
   onClearAllProjects: () => void;
@@ -57,6 +60,7 @@ type PendingAction =
 export function SyncBackupModal({
   isOpen,
   projects,
+  piProfile,
   isGoogleConnected,
   googleUserName,
   googleEmail,
@@ -64,6 +68,7 @@ export function SyncBackupModal({
   onGoogleSignIn,
   onGoogleSignOut,
   onReplaceProjects,
+  onRestorePIProfile,
   onMergeProjects,
   onRestoreSampleData,
   onClearAllProjects,
@@ -128,7 +133,11 @@ export function SyncBackupModal({
     setBusyDrive(true);
     setDriveError(null);
     try {
-      const saved = await saveProjectsToDrive(projects, driveMeta?.fileId);
+      const saved = await saveProjectsToDrive(
+        projects,
+        driveMeta?.fileId,
+        piProfile
+      );
       setDriveMeta(saved);
       setPendingAction(null);
       onNotify(
@@ -152,6 +161,9 @@ export function SyncBackupModal({
     try {
       const loaded = await loadProjectsFromDrive(driveMeta.fileId);
       onReplaceProjects(loaded.projects);
+      if (loaded.piProfile && onRestorePIProfile) {
+        onRestorePIProfile(loaded.piProfile);
+      }
       setPendingAction(null);
       onNotify(
         'success',
@@ -176,6 +188,15 @@ export function SyncBackupModal({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+
+    if (file.size > MAX_CSV_FILE_BYTES) {
+      onNotify(
+        'error',
+        'CSV file is too large',
+        'Please select a CSV file smaller than 5 MB.'
+      );
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = () => {

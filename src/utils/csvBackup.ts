@@ -37,12 +37,17 @@ export const CSV_COLUMN_REFERENCE: Array<{
   { column: 'reminder6mSentAt / 3m / 1m', required: false, format: 'ISO timestamp or blank' },
 ];
 
+export const MAX_CSV_FILE_BYTES = 5 * 1024 * 1024; // 5 MB safety cap
+export const MAX_CSV_ROWS = 5000;
+
 function escapeCsvCell(value: string | boolean | null | undefined): string {
-  const str = value === null || value === undefined ? '' : String(value);
-  if (/[",\r\n]/.test(str)) {
-    return `"${str.replace(/"/g, '""')}"`;
+  const raw = value === null || value === undefined ? '' : String(value);
+  // Neutralize spreadsheet formula triggers (=, +, -, @, tab, CR) so exported CSVs are safe in Excel/Sheets
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  if (/[",\r\n]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
   }
-  return str;
+  return safe;
 }
 
 export function serializeProjectsToCsv(projects: IRBProject[]): string {
@@ -223,11 +228,19 @@ export function parseProjectsFromCsv(csvText: string): {
     return { projects: [], warnings };
   }
 
-  for (let i = 1; i < matrix.length; i++) {
-    const r = matrix[i];
-    const get = (idx: number) => (idx >= 0 && idx < r.length ? r[idx].trim() : '');
+  const rowLimit = Math.min(matrix.length, MAX_CSV_ROWS + 1);
+  if (matrix.length > MAX_CSV_ROWS + 1) {
+    warnings.push(
+      `CSV exceeded the ${MAX_CSV_ROWS}-row safety limit; only the first ${MAX_CSV_ROWS} projects were parsed.`
+    );
+  }
 
-    const title = get(idxTitle);
+  for (let i = 1; i < rowLimit; i++) {
+    const r = matrix[i];
+    const get = (idx: number, maxLen = 500) =>
+      idx >= 0 && idx < r.length ? r[idx].trim().slice(0, maxLen) : '';
+
+    const title = get(idxTitle, 240);
     if (!title) {
       warnings.push(`Row ${i + 1}: Skipped because Project Title is empty.`);
       continue;

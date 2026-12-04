@@ -17,13 +17,17 @@ import {
   formatShortTimestamp,
   MILESTONE_META,
 } from '../utils/irbHelpers';
-import { sendGmailReminder } from '../services/googleWorkspace';
+import {
+  parseAndValidateEmailList,
+  sendGmailReminder,
+} from '../services/googleWorkspace';
 import { GoogleSignInButton } from './GoogleSignInButton';
 
 interface ReminderEmailModalProps {
   isOpen: boolean;
   project: IRBProject | null;
   milestone: ReminderMilestone | null;
+  defaultCcEmail?: string | null;
   isGoogleConnected: boolean;
   googleEmail: string | null;
   isSigningIn: boolean;
@@ -38,6 +42,7 @@ export function ReminderEmailModal({
   isOpen,
   project,
   milestone,
+  defaultCcEmail,
   isGoogleConnected,
   googleEmail,
   isSigningIn,
@@ -59,13 +64,18 @@ export function ReminderEmailModal({
     if (!isOpen || !project || !milestone) return;
     const draft = buildDefaultReminderEmail(project, milestone);
     setTo(project.responsibleEmail || '');
-    setCc('');
+    setCc(
+      defaultCcEmail &&
+        defaultCcEmail.toLowerCase() !== (project.responsibleEmail || '').toLowerCase()
+        ? defaultCcEmail
+        : ''
+    );
     setSubject(draft.subject);
     setBody(draft.body);
     setError(null);
     setCopied(false);
     setSending(false);
-  }, [isOpen, project, milestone]);
+  }, [isOpen, project, milestone, defaultCcEmail]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -89,6 +99,18 @@ export function ReminderEmailModal({
     if (!trimmedTo || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedTo)) {
       setError('Please enter a valid recipient email address.');
       return;
+    }
+    if (cc.trim()) {
+      try {
+        parseAndValidateEmailList(cc);
+      } catch (ccErr) {
+        setError(
+          ccErr instanceof Error
+            ? ccErr.message
+            : 'Please enter valid comma-separated CC email addresses.'
+        );
+        return;
+      }
     }
     if (!subject.trim()) {
       setError('Please enter an email subject.');
