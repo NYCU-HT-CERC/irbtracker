@@ -122,8 +122,11 @@ export interface Translations {
     daysRemaining: (days: number) => string;
     sent: string;
     remindToSend: string;
+    upcoming: string;
     sentTooltipWithDate: (date: string) => string;
     sentTooltipNoDate: string;
+    upcomingTooltipWithDate: (date: string) => string;
+    upcomingTooltipNoDate: string;
     noReminderDueYet: string;
     send6MEarly: string;
     editProjectTitle: string;
@@ -494,8 +497,11 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       daysRemaining: (days) => `${days} days remaining`,
       sent: 'Sent',
       remindToSend: 'Remind to Send',
+      upcoming: 'Upcoming',
       sentTooltipWithDate: (date) => `Sent on ${date} — click to view or resend`,
       sentTooltipNoDate: 'Sent — click to view or resend',
+      upcomingTooltipWithDate: (date) => `Due on ${date} — click to send early`,
+      upcomingTooltipNoDate: 'Not due yet — click to send early',
       noReminderDueYet: 'No reminder due yet',
       send6MEarly: 'Send 6 M early',
       editProjectTitle: 'Edit project',
@@ -900,8 +906,11 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       daysRemaining: (days) => `剩餘 ${days} 天`,
       sent: '已寄出',
       remindToSend: '提醒寄信',
+      upcoming: '尚未到期',
       sentTooltipWithDate: (date) => `已於 ${date} 寄出 — 點擊檢視或重寄`,
       sentTooltipNoDate: '已寄出 — 點擊檢視或重寄',
+      upcomingTooltipWithDate: (date) => `預計提醒日：${date} — 點擊可提前寄信`,
+      upcomingTooltipNoDate: '尚未到提醒時間 — 點擊可提前寄信',
       noReminderDueYet: '尚未到提醒時間',
       send6MEarly: '提前寄送 6 個月提醒',
       editProjectTitle: '編輯計畫',

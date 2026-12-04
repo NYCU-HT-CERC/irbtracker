@@ -3,6 +3,7 @@ import {
   ArrowUp,
   Calendar,
   CheckCircle2,
+  Clock,
   Mail,
   Pencil,
   Plus,
@@ -11,9 +12,11 @@ import {
 import { IRBProject, ReminderMilestone } from '../types/irb';
 import {
   formatDisplayDate,
+  formatLocalIsoDate,
   formatShortTimestamp,
   getDaysRemaining,
   getMilestoneState,
+  getMilestoneTargetDate,
   getVisibleMilestones,
 } from '../utils/irbHelpers';
 import { useLanguage } from '../i18n/LanguageContext';
@@ -259,6 +262,12 @@ export function ProjectTable({
                         {visibleMilestones.map((milestone) => {
                           const state = getMilestoneState(project, milestone);
                           const record = project.reminders[milestone];
+                          const targetDate = getMilestoneTargetDate(
+                            project.expirationDate,
+                            milestone
+                          );
+                          const isUpcoming =
+                            state === 'upcoming' || state === 'not_applicable';
 
                           return (
                             <div
@@ -268,7 +277,11 @@ export function ProjectTable({
                               <span
                                 className={`${
                                   language === 'zh-TW' ? 'w-[52px]' : 'w-[38px]'
-                                } text-xs font-semibold ${MILESTONE_LABEL_STYLE[milestone]}`}
+                                } text-xs font-semibold ${
+                                  isUpcoming
+                                    ? 'text-slate-400'
+                                    : MILESTONE_LABEL_STYLE[milestone]
+                                }`}
                                 title={t.milestoneFullLabels[milestone]}
                               >
                                 {t.milestoneShortLabels[milestone]}
@@ -293,7 +306,7 @@ export function ProjectTable({
                                   />
                                   <span>{t.table.sent}</span>
                                 </button>
-                              ) : (
+                              ) : state === 'due' ? (
                                 <button
                                   type="button"
                                   onClick={() => onOpenReminder(project, milestone)}
@@ -307,6 +320,25 @@ export function ProjectTable({
                                 >
                                   <Mail className="h-3.5 w-3.5" aria-hidden="true" />
                                   <span>{t.table.remindToSend}</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenReminder(project, milestone)}
+                                  title={
+                                    targetDate
+                                      ? t.table.upcomingTooltipWithDate(
+                                          formatDisplayDate(
+                                            formatLocalIsoDate(targetDate),
+                                            language
+                                          )
+                                        )
+                                      : t.table.upcomingTooltipNoDate
+                                  }
+                                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50/80 px-2.5 py-1 text-xs font-medium text-slate-500 transition-colors hover:border-indigo-200 hover:bg-indigo-50/70 hover:text-indigo-700 whitespace-nowrap"
+                                >
+                                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>{t.table.upcoming}</span>
                                 </button>
                               )}
                             </div>

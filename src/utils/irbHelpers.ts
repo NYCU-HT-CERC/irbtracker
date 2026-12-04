@@ -132,9 +132,13 @@ export function getMilestoneState(
 }
 
 /**
- * Returns milestones that are currently due or already sent for the stacked reminders column.
+ * Returns all 5 reminder milestones for Approved / Active projects,
+ * or any already-sent milestones for other statuses.
  */
 export function getVisibleMilestones(project: IRBProject): ReminderMilestone[] {
+  if (project.status === 'Approved / Active') {
+    return MILESTONE_ORDER;
+  }
   return MILESTONE_ORDER.filter((milestone) => {
     const state = getMilestoneState(project, milestone);
     return state === 'sent' || state === 'due';
