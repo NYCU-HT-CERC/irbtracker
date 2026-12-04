@@ -1,4 +1,4 @@
-import { initializeApp } from 'firebase/app';
+import { getApps, initializeApp } from 'firebase/app';
 import {
   getAuth,
   GoogleAuthProvider,
@@ -20,8 +20,13 @@ export const DRIVE_BACKUP_FILENAME = 'IRB_Portfolio_Tracker_Data.json';
 const EMAIL_REGEX = /^[^\s@<>()[\]\\,;:"\r\n]+@[^\s@<>()[\]\\,;:"\r\n]+\.[^\s@<>()[\]\\,;:"\r\n]+$/;
 const DRIVE_FILE_ID_REGEX = /^[a-zA-Z0-9_-]{10,128}$/;
 
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
+// Dedicated named Firebase App instance strictly for Gmail & Google Drive OAuth tokens,
+// keeping it completely isolated from the PI's primary username/password Firestore auth session.
+const WORKSPACE_APP_NAME = 'google-workspace';
+const workspaceApp =
+  getApps().find((a) => a.name === WORKSPACE_APP_NAME) ??
+  initializeApp(firebaseConfig, WORKSPACE_APP_NAME);
+const auth = getAuth(workspaceApp);
 
 const provider = new GoogleAuthProvider();
 SCOPES.forEach((scope) => provider.addScope(scope));

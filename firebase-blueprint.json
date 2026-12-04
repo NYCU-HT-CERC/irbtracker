@@ -1,0 +1,182 @@
+{
+  "entities": {
+    "PIProfile": {
+      "title": "PIProfile",
+      "description": "Private registration and informed consent profile for a Principal Investigator.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owning PI."
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9._@\\-]+$",
+          "description": "Login username chosen by the PI."
+        },
+        "piName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Full display name of the Principal Investigator."
+        },
+        "piEmail": {
+          "type": "string",
+          "maxLength": 254,
+          "description": "Institutional email address for optional reminder CC."
+        },
+        "institution": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Department or research institution name."
+        },
+        "consented": {
+          "type": "boolean",
+          "description": "Explicit consent flag enabling IRB tracking."
+        },
+        "consentVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "description": "Version identifier of the IRB tracking consent text."
+        },
+        "consentedAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "ISO timestamp when the PI confirmed tracking consent."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of initial PI registration."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest PI profile update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "username",
+        "piName",
+        "piEmail",
+        "institution",
+        "consented",
+        "consentVersion",
+        "consentedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "IRBProject": {
+      "title": "IRBProject",
+      "description": "An IRB research protocol owned exclusively by a single Principal Investigator.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owning PI."
+        },
+        "protocolCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Institutional IRB protocol identifier."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240,
+          "description": "Research study title."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Approved / Active", "Under Review", "Preparation"],
+          "description": "Current IRB review stage."
+        },
+        "responsibleName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Name of the coordinator or person responsible for IRB renewal."
+        },
+        "responsibleEmail": {
+          "type": "string",
+          "maxLength": 254,
+          "description": "Email address for 6-, 3-, and 1-month renewal reminders."
+        },
+        "piRole": {
+          "type": "string",
+          "enum": ["PI", "Co-PI"],
+          "description": "Whether the account holder serves as PI or Co-PI."
+        },
+        "expirationDate": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "IRB expiration date in YYYY-MM-DD format or empty string."
+        },
+        "approvalDate": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "IRB approval or submission date in YYYY-MM-DD format or empty string."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "IRB decision timeline notes and amendment details."
+        },
+        "reminders": {
+          "type": "object",
+          "description": "Map of 6m, 3m, and 1m reminder delivery states."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of project creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last project update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "protocolCode",
+        "title",
+        "status",
+        "responsibleName",
+        "responsibleEmail",
+        "piRole",
+        "expirationDate",
+        "approvalDate",
+        "notes",
+        "reminders",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/piProfiles/{userId}": {
+      "schema": {
+        "$ref": "#/entities/PIProfile"
+      },
+      "description": "Private PI registration and informed consent profile strictly accessible only by the owning PI."
+    },
+    "/piProfiles/{userId}/projects/{projectId}": {
+      "schema": {
+        "$ref": "#/entities/IRBProject"
+      },
+      "description": "Private IRB projects subcollection strictly isolated per PI."
+    }
+  }
+}

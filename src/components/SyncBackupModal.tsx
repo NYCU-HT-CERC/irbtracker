@@ -245,8 +245,8 @@ export function SyncBackupModal({
               Google Drive Sync, Gmail &amp; CSV Backup
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              Projects auto-save locally in your browser. Sync with Google Drive or export
-              CSV backups anytime.
+              Your IRB protocols sync privately to your PI account. Connect Google for
+              Gmail reminders and Drive backups, or export/import CSV anytime.
             </p>
           </div>
           <button
@@ -586,21 +586,24 @@ export function SyncBackupModal({
             )}
           </section>
 
-          {/* 3. Browser Local Storage Management */}
+          {/* 3. Private PI Workspace Management */}
           <section className="space-y-3 border-t border-slate-100 pt-5">
-            <h3 className="text-sm font-bold text-slate-900">Browser Local Storage</h3>
+            <h3 className="text-sm font-bold text-slate-900">
+              Private PI Workspace Data
+            </h3>
             <p className="text-xs text-slate-500">
               Currently storing{' '}
               <strong className="text-slate-700 tabular-nums-mono">
                 {projects.length}
               </strong>{' '}
-              protocol(s) on this browser without requiring sign-in.
+              isolated IRB protocol(s) under your PI account. Other PIs cannot view these
+              records.
             </p>
 
             {pendingAction?.type === 'clear-local' ? (
               <div className="rounded-lg border border-red-200 bg-red-50 p-3.5">
                 <p className="text-xs font-semibold text-red-900">
-                  Clear all {projects.length} local IRB project(s)?
+                  Clear all {projects.length} IRB project(s) from your workspace?
                 </p>
                 <p className="mt-1 text-xs text-red-800/90">
                   Consider exporting a CSV or saving to Google Drive first.

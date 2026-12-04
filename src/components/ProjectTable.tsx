@@ -13,7 +13,6 @@ import {
   formatDisplayDate,
   formatShortTimestamp,
   getDaysRemaining,
-  getInitials,
   getMilestoneState,
   getVisibleMilestones,
   MILESTONE_META,
@@ -88,22 +87,22 @@ export function ProjectTable({
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[960px] border-collapse text-left">
+        <table className="w-full min-w-[920px] border-collapse text-left">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-              <th scope="col" className="py-3.5 pr-4 pl-6">
-                Project Name
+              <th scope="col" className="min-w-[280px] py-3.5 pr-3 pl-5">
+                PROJECT NAME <span className="normal-case">and</span> ID
               </th>
-              <th scope="col" className="px-4 py-3.5">
+              <th scope="col" className="w-[1%] px-2.5 py-3.5 whitespace-nowrap">
                 Status
               </th>
-              <th scope="col" className="px-4 py-3.5">
+              <th scope="col" className="w-[1%] px-3 py-3.5 whitespace-nowrap">
                 Responsible
               </th>
-              <th scope="col" className="px-4 py-3.5">
+              <th scope="col" className="w-[1%] px-2.5 py-3.5 whitespace-nowrap">
                 PI Role
               </th>
-              <th scope="col" className="px-4 py-3.5">
+              <th scope="col" className="w-[1%] px-3 py-3.5 whitespace-nowrap">
                 <button
                   type="button"
                   onClick={onToggleSortDirection}
@@ -118,10 +117,13 @@ export function ProjectTable({
                   )}
                 </button>
               </th>
-              <th scope="col" className="px-4 py-3.5">
+              <th scope="col" className="w-[1%] px-3 py-3.5 whitespace-nowrap">
                 Automated Reminders
               </th>
-              <th scope="col" className="py-3.5 pr-6 pl-4 text-right">
+              <th
+                scope="col"
+                className="w-[1%] py-3.5 pr-5 pl-2.5 text-right whitespace-nowrap"
+              >
                 Actions
               </th>
             </tr>
@@ -164,51 +166,45 @@ export function ProjectTable({
                   key={project.id}
                   className="transition-colors duration-150 hover:bg-slate-50/70"
                 >
-                  {/* PROJECT NAME */}
-                  <td className="py-4 pr-4 pl-6 align-middle">
-                    <div className="max-w-[260px]">
-                      <p className="text-sm font-semibold text-slate-900">
+                  {/* PROJECT NAME and ID */}
+                  <td className="min-w-[280px] py-4 pr-3 pl-5 align-middle">
+                    <div>
+                      <p className="text-sm leading-snug font-semibold break-words text-slate-900">
                         {project.title}
                       </p>
                       <p className="mt-1 text-xs text-slate-500 tabular-nums-mono">
-                        ID: {project.protocolCode}
+                        {project.protocolCode}
                       </p>
                     </div>
                   </td>
 
                   {/* STATUS */}
-                  <td className="px-4 py-4 align-middle whitespace-nowrap">
+                  <td className="w-[1%] px-2.5 py-4 align-middle whitespace-nowrap">
                     <span
-                      className={`inline-block rounded-md px-2.5 py-1 text-xs font-medium ${statusColor}`}
+                      className={`inline-block rounded-md px-2 py-0.5 text-[11px] font-medium ${statusColor}`}
                     >
                       {project.status}
                     </span>
                   </td>
 
                   {/* RESPONSIBLE */}
-                  <td className="px-4 py-4 align-middle">
-                    <div className="flex items-center gap-3">
-                      <div
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-xs font-semibold text-indigo-700"
-                        aria-hidden="true"
-                      >
-                        {getInitials(project.responsibleName)}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-slate-900">
-                          {project.responsibleName}
-                        </p>
-                        <p className="truncate text-xs text-slate-500">
-                          {project.responsibleEmail || 'No email set'}
-                        </p>
-                      </div>
-                    </div>
+                  <td className="w-[1%] px-3 py-4 align-middle whitespace-nowrap">
+                    <p
+                      className="max-w-[165px] truncate text-sm font-medium text-slate-900"
+                      title={
+                        project.responsibleEmail
+                          ? `${project.responsibleName} (${project.responsibleEmail})`
+                          : project.responsibleName
+                      }
+                    >
+                      {project.responsibleName}
+                    </p>
                   </td>
 
                   {/* PI ROLE */}
-                  <td className="px-4 py-4 align-middle whitespace-nowrap">
+                  <td className="w-[1%] px-2.5 py-4 align-middle whitespace-nowrap">
                     <span
-                      className={`inline-block rounded-md border px-2.5 py-0.5 text-xs font-semibold ${
+                      className={`inline-block rounded-md border px-2 py-0.5 text-xs font-semibold ${
                         project.piRole === 'PI'
                           ? 'border-slate-300 bg-white text-slate-800'
                           : 'border-slate-200 bg-slate-50 text-slate-600'
@@ -219,7 +215,7 @@ export function ProjectTable({
                   </td>
 
                   {/* EXPIRATION */}
-                  <td className="px-4 py-4 align-middle whitespace-nowrap">
+                  <td className="w-[1%] px-3 py-4 align-middle whitespace-nowrap">
                     {project.expirationDate ? (
                       <div>
                         <div className="flex items-center gap-1.5 text-sm font-medium text-slate-800 tabular-nums-mono">
@@ -244,8 +240,8 @@ export function ProjectTable({
                     )}
                   </td>
 
-                  {/* AUTOMATED REMINDERS (6M / 3M / 1M) */}
-                  <td className="px-4 py-4 align-middle">
+                  {/* AUTOMATED REMINDERS (6 M / 3 M / 1 M) */}
+                  <td className="w-[1%] px-3 py-4 align-middle">
                     {visibleMilestones.length > 0 ? (
                       <div className="flex flex-col gap-1.5">
                         {visibleMilestones.map((milestone) => {
@@ -256,12 +252,12 @@ export function ProjectTable({
                           return (
                             <div
                               key={milestone}
-                              className="flex items-center gap-3 whitespace-nowrap"
+                              className="flex items-center gap-2 whitespace-nowrap"
                             >
                               <span
-                                className={`w-[58px] text-xs font-semibold ${MILESTONE_LABEL_STYLE[milestone]}`}
+                                className={`w-[30px] text-xs font-semibold ${MILESTONE_LABEL_STYLE[milestone]}`}
                               >
-                                {meta.label}
+                                {meta.shortLabel}
                               </span>
 
                               {state === 'sent' ? (
@@ -310,7 +306,7 @@ export function ProjectTable({
                           onClick={() => onOpenReminder(project, '6m')}
                           className="text-xs font-medium text-slate-400 underline-offset-2 transition-colors hover:text-indigo-600 hover:underline"
                         >
-                          Send 6M early
+                          Send 6 M early
                         </button>
                       </div>
                     ) : (
@@ -319,16 +315,16 @@ export function ProjectTable({
                   </td>
 
                   {/* ACTIONS (EDIT) */}
-                  <td className="py-4 pr-6 pl-4 text-right align-middle whitespace-nowrap">
+                  <td className="w-[1%] py-4 pr-5 pl-2.5 text-right align-middle whitespace-nowrap">
                     <button
                       type="button"
                       onClick={() => onEditProject(project)}
                       aria-label={`Edit ${project.title}`}
                       title="Edit project"
-                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-transparent px-2.5 text-xs font-medium text-slate-500 transition-colors hover:border-slate-200 hover:bg-white hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-transparent px-2 text-xs font-medium text-slate-500 transition-colors hover:border-slate-200 hover:bg-white hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600"
                     >
                       <Pencil className="h-4 w-4" aria-hidden="true" />
-                      <span className="hidden xl:inline">Edit</span>
+                      <span className="hidden 2xl:inline">Edit</span>
                     </button>
                   </td>
                 </tr>

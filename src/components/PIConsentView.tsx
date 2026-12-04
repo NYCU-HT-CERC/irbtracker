@@ -88,6 +88,8 @@ export function PIConsentView({
     }
 
     const profile: PIConsentProfile = {
+      ownerId: existingProfile?.ownerId,
+      username: existingProfile?.username ?? 'pi-user',
       piName: trimmedName,
       piEmail: trimmedEmail,
       institution: trimmedInstitution,

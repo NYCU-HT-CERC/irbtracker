@@ -16,9 +16,9 @@ export const MILESTONE_META: Record<
   ReminderMilestone,
   { label: string; shortLabel: string; months: number }
 > = {
-  '6m': { label: '6 Month', shortLabel: '6M', months: 6 },
-  '3m': { label: '3 Month', shortLabel: '3M', months: 3 },
-  '1m': { label: '1 Month', shortLabel: '1M', months: 1 },
+  '6m': { label: '6 Month', shortLabel: '6 M', months: 6 },
+  '3m': { label: '3 Month', shortLabel: '3 M', months: 3 },
+  '1m': { label: '1 Month', shortLabel: '1 M', months: 1 },
 };
 
 export function createEmptyReminder(): ReminderRecord {
@@ -160,6 +160,21 @@ export function getInitials(name: string): string {
   const parts = cleaned.split(/\s+/).filter(Boolean);
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+export function inferNameFromEmail(email: string): string {
+  const trimmed = email.trim();
+  const atIndex = trimmed.indexOf('@');
+  if (atIndex <= 0) return '';
+  const localPart = trimmed.slice(0, atIndex);
+  const tokens = localPart
+    .split(/[._\-+]+/)
+    .map((part) => part.replace(/\d+$/g, '').trim())
+    .filter((part) => part.length > 0);
+  if (tokens.length === 0) return '';
+  return tokens
+    .map((token) => token.charAt(0).toUpperCase() + token.slice(1).toLowerCase())
+    .join(' ');
 }
 
 export function sortProjectsByExpiration(
@@ -385,7 +400,7 @@ export function sanitizeIRBProject(raw: unknown, fallbackIndex = 0): IRBProject 
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const obj = raw as Record<string, unknown>;
 
-  const title = clampString(obj.title, 240);
+  const title = clampString(obj.title, 500);
   if (!title) return null;
 
   const statusCandidate = clampString(obj.status, 40) as IRBProject['status'];
@@ -474,6 +489,8 @@ export function saveProjectsToLocalStorage(projects: IRBProject[]): void {
 export function sanitizePIProfile(raw: unknown): PIConsentProfile | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const obj = raw as Record<string, unknown>;
+  const ownerId = clampString(obj.ownerId, 128) || undefined;
+  const username = clampString(obj.username, 80) || 'pi-user';
   const piName = clampString(obj.piName, 160);
   const piEmail = clampString(obj.piEmail, 254);
   const institution = clampString(obj.institution, 200);
@@ -484,6 +501,8 @@ export function sanitizePIProfile(raw: unknown): PIConsentProfile | null {
   if (!piName || !consented || !consentedAt) return null;
 
   return {
+    ownerId,
+    username,
     piName,
     piEmail,
     institution,

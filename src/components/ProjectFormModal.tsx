@@ -10,14 +10,21 @@ import {
 import {
   createDefaultReminders,
   formatShortTimestamp,
+  inferNameFromEmail,
   MILESTONE_META,
   MILESTONE_ORDER,
 } from '../utils/irbHelpers';
+
+interface KnownResponsible {
+  name: string;
+  email: string;
+}
 
 interface ProjectFormModalProps {
   isOpen: boolean;
   editingProject: IRBProject | null;
   suggestedCode: string;
+  knownResponsibles?: KnownResponsible[];
   onClose: () => void;
   onSave: (project: IRBProject) => void;
   onDelete?: (projectId: string) => void;
@@ -35,6 +42,7 @@ export function ProjectFormModal({
   isOpen,
   editingProject,
   suggestedCode,
+  knownResponsibles = [],
   onClose,
   onSave,
   onDelete,
@@ -97,6 +105,46 @@ export function ProjectFormModal({
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
+
+  const handleResponsibleNameChange = (nextName: string) => {
+    setResponsibleName(nextName);
+    if (!responsibleEmail.trim()) {
+      const matched = knownResponsibles.find(
+        (person) => person.name.toLowerCase() === nextName.trim().toLowerCase()
+      );
+      if (matched?.email) {
+        setResponsibleEmail(matched.email);
+      }
+    }
+  };
+
+  const handleResponsibleEmailChange = (nextEmail: string) => {
+    setResponsibleEmail(nextEmail);
+    if (!responsibleName.trim() && nextEmail.includes('@')) {
+      const matched = knownResponsibles.find(
+        (person) => person.email.toLowerCase() === nextEmail.trim().toLowerCase()
+      );
+      if (matched?.name) {
+        setResponsibleName(matched.name);
+      }
+    }
+  };
+
+  const handleLookupNameFromEmail = () => {
+    const email = responsibleEmail.trim();
+    if (!email) return;
+    const matched = knownResponsibles.find(
+      (person) => person.email.toLowerCase() === email.toLowerCase()
+    );
+    if (matched?.name) {
+      setResponsibleName(matched.name);
+      return;
+    }
+    const inferred = inferNameFromEmail(email);
+    if (inferred) {
+      setResponsibleName(inferred);
+    }
+  };
 
   const toggleReminderSent = (milestone: ReminderMilestone) => {
     setReminders((prev) => {
@@ -208,25 +256,31 @@ export function ProjectFormModal({
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <div className="sm:col-span-2">
+            <div>
+              <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="irb-title"
                   className="block text-xs font-semibold text-slate-700"
                 >
                   Project Name <span className="text-red-500">*</span>
                 </label>
-                <input
-                  id="irb-title"
-                  type="text"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g., Pediatric Nutrition Analysis"
-                  className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-                  required
-                />
+                <span className="text-[11px] text-slate-400 tabular-nums-mono">
+                  {title.length} / 500
+                </span>
               </div>
+              <textarea
+                id="irb-title"
+                rows={3}
+                maxLength={500}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Enter the full IRB protocol title (e.g., Pediatric Nutrition Analysis Across Outpatient Clinics)..."
+                className="mt-1.5 w-full resize-y rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                required
+              />
+            </div>
 
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
                 <label
                   htmlFor="irb-code"
@@ -243,9 +297,7 @@ export function ProjectFormModal({
                   className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 tabular-nums-mono placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
                 />
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label
                   htmlFor="irb-status"
@@ -295,21 +347,40 @@ export function ProjectFormModal({
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label
-                  htmlFor="irb-resp-name"
-                  className="block text-xs font-semibold text-slate-700"
-                >
-                  Responsible Person <span className="text-red-500">*</span>
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="irb-resp-name"
+                    className="block text-xs font-semibold text-slate-700"
+                  >
+                    Responsible Person <span className="text-red-500">*</span>
+                  </label>
+                  {responsibleEmail.includes('@') && !responsibleName.trim() && (
+                    <button
+                      type="button"
+                      onClick={handleLookupNameFromEmail}
+                      className="text-[11px] font-medium text-indigo-600 hover:text-indigo-700 hover:underline"
+                    >
+                      Auto-fill from email
+                    </button>
+                  )}
+                </div>
                 <input
                   id="irb-resp-name"
                   type="text"
+                  list="known-responsible-names"
                   value={responsibleName}
-                  onChange={(e) => setResponsibleName(e.target.value)}
+                  onChange={(e) => handleResponsibleNameChange(e.target.value)}
                   placeholder="e.g., Dr. Alice Smith"
                   className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
                   required
                 />
+                {knownResponsibles.length > 0 && (
+                  <datalist id="known-responsible-names">
+                    {knownResponsibles.map((person) => (
+                      <option key={person.name} value={person.name} />
+                    ))}
+                  </datalist>
+                )}
               </div>
 
               <div>
@@ -323,7 +394,12 @@ export function ProjectFormModal({
                   id="irb-resp-email"
                   type="email"
                   value={responsibleEmail}
-                  onChange={(e) => setResponsibleEmail(e.target.value)}
+                  onChange={(e) => handleResponsibleEmailChange(e.target.value)}
+                  onBlur={() => {
+                    if (!responsibleName.trim() && responsibleEmail.includes('@')) {
+                      handleLookupNameFromEmail();
+                    }
+                  }}
                   placeholder="alice@university.edu"
                   className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
                 />

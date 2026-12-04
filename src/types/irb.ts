@@ -52,6 +52,8 @@ export interface ToastMessage {
 }
 
 export interface PIConsentProfile {
+  ownerId?: string;
+  username: string;
   piName: string;
   piEmail: string;
   institution: string;
