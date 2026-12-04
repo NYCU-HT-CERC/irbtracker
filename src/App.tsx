@@ -77,7 +77,6 @@ export default function App() {
   const [piUser, setPiUser] = useState<User | null>(null);
   const [piProfile, setPiProfile] = useState<PIConsentProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
-  const [portalInitialTab, setPortalInitialTab] = useState<'login' | 'register'>('register');
 
   // Isolated Per-PI Projects from Firestore
   const [projects, setProjects] = useState<IRBProject[]>([]);
@@ -241,8 +240,7 @@ export default function App() {
     pushToast('info', 'Disconnected Google Workspace');
   };
 
-  const handlePISignOut = async (targetTab: 'login' | 'register' = 'login') => {
-    setPortalInitialTab(targetTab);
+  const handlePISignOut = async (forNewRegistration = false) => {
     try {
       // Also sign out Workspace session so another PI on the same device never inherits Gmail/Drive tokens
       if (isGoogleConnected) {
@@ -257,8 +255,8 @@ export default function App() {
       setSearchQuery('');
       pushToast(
         'info',
-        targetTab === 'register' ? 'Ready to register another PI' : 'Signed out',
-        'Your private IRB workspace has been locked.'
+        forNewRegistration ? 'Ready to register another PI' : 'Signed out',
+        'Sign in with another Google account to open or register a separate workspace.'
       );
     } catch {
       pushToast('error', 'Sign-out failed', 'Please try again.');
@@ -279,7 +277,7 @@ export default function App() {
     pushToast(
       'success',
       'Private PI workspace created',
-      `Welcome, ${profile.piName} (@${profile.username}).`
+      `Welcome, ${profile.piName}.`
     );
   };
 
@@ -529,7 +527,6 @@ export default function App() {
   if (!piUser || !piProfile) {
     return (
       <PIAuthPortal
-        initialTab={portalInitialTab}
         pendingProfileUser={piUser}
         onAuthenticated={handleNewPIRegistered}
         onLoginSuccess={() => undefined}
@@ -550,13 +547,9 @@ export default function App() {
               IRB Project Overview
             </h1>
             <p className="mt-1 text-sm text-slate-500">
-              PI: <span className="font-semibold text-slate-800">{piProfile.piName}</span>{' '}
-              <span className="text-slate-400 tabular-nums-mono">
-                (@{piProfile.username})
-              </span>
+              PI: <span className="font-semibold text-slate-800">{piProfile.piName}</span>
               {piProfile.institution ? ` · ${piProfile.institution}` : ''}
-              {' · '}Private workspace enabled{' '}
-              {formatShortTimestamp(piProfile.consentedAt)}
+              {' · '}Registered {formatShortTimestamp(piProfile.consentedAt)}
             </p>
           </div>
 
@@ -597,7 +590,7 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => void handlePISignOut('login')}
+              onClick={() => void handlePISignOut(false)}
               title="Sign out to switch PI accounts"
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap"
             >
@@ -768,7 +761,7 @@ export default function App() {
           <div className="flex flex-wrap items-center gap-4">
             <button
               type="button"
-              onClick={() => void handlePISignOut('register')}
+              onClick={() => void handlePISignOut(true)}
               className="inline-flex items-center gap-1.5 font-medium text-slate-600 transition-colors hover:text-indigo-600"
             >
               <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />

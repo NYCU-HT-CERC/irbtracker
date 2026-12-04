@@ -1,10 +1,8 @@
 import { initializeApp } from 'firebase/app';
 import {
-  createUserWithEmailAndPassword,
   getAuth,
   GoogleAuthProvider,
   onAuthStateChanged,
-  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
   User,
@@ -38,11 +36,6 @@ import {
   sanitizePIProfile,
 } from '../utils/irbHelpers';
 
-export const SYNTHETIC_USERNAME_DOMAIN = 'pi.irb-portal.local';
-export const FIREBASE_AUTH_PROVIDERS_URL = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/authentication/providers`;
-
-const USERNAME_PATTERN = /^[a-zA-Z0-9._-]{3,50}$/;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SAFE_DOC_ID_PATTERN = /^[a-zA-Z0-9_-]{1,128}$/;
 
 export const firebaseApp = initializeApp(firebaseConfig);
@@ -114,89 +107,46 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
-// --- Username <-> Firebase Auth Email Normalization ---
-export function normalizeUsernameForAuth(rawInput: string): {
-  username: string;
-  authEmail: string;
-} {
-  const trimmed = rawInput.trim().toLowerCase();
-  if (!trimmed) {
-    throw new Error('Please enter a username.');
+export function extractDisplayUsername(
+  authEmail: string | null | undefined,
+  uid?: string
+): string {
+  const raw = (authEmail ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9._@-]/g, '');
+  if (raw.length >= 3) {
+    return raw.slice(0, 80);
   }
-
-  if (trimmed.includes('@')) {
-    if (!EMAIL_PATTERN.test(trimmed) || trimmed.length > 80) {
-      throw new Error('Please enter a valid email address or simple username.');
-    }
-    return { username: trimmed, authEmail: trimmed };
-  }
-
-  if (!USERNAME_PATTERN.test(trimmed)) {
-    throw new Error(
-      'Username must be 3–50 characters using letters, numbers, dots, underscores, or hyphens.'
-    );
-  }
-
-  return {
-    username: trimmed,
-    authEmail: `${trimmed}@${SYNTHETIC_USERNAME_DOMAIN}`,
-  };
+  const suffix = (uid ?? 'user').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 12) || 'user';
+  return `pi-${suffix}`;
 }
 
-export function extractDisplayUsername(authEmail: string | null | undefined): string {
-  if (!authEmail) return 'pi-user';
-  const suffix = `@${SYNTHETIC_USERNAME_DOMAIN}`;
-  if (authEmail.toLowerCase().endsWith(suffix)) {
-    return authEmail.slice(0, -suffix.length);
-  }
-  return authEmail;
-}
-
-export function mapAuthError(err: unknown): {
-  message: string;
-  isProviderDisabled?: boolean;
-} {
+export function mapAuthError(err: unknown): { message: string } {
   const code =
     typeof err === 'object' && err !== null && 'code' in err
       ? String((err as { code: unknown }).code)
       : '';
 
   switch (code) {
-    case 'auth/operation-not-allowed':
+    case 'auth/popup-closed-by-user':
       return {
-        message:
-          'Email/Password sign-in is not enabled yet in Firebase Console. Enable Email/Password under Authentication → Sign-in method, or sign in with Google below.',
-        isProviderDisabled: true,
+        message: 'Google sign-in was cancelled before completing.',
       };
-    case 'auth/email-already-in-use':
+    case 'auth/popup-blocked':
       return {
-        message:
-          'That username is already registered. Switch to PI Sign In or choose a different username.',
-      };
-    case 'auth/invalid-credential':
-    case 'auth/wrong-password':
-    case 'auth/user-not-found':
-      return {
-        message: 'Incorrect username or password. Please check your credentials and try again.',
-      };
-    case 'auth/weak-password':
-      return {
-        message: 'Password is too weak. Please choose at least 8 characters.',
+        message: 'Pop-up was blocked by your browser. Please allow pop-ups and try again.',
       };
     case 'auth/too-many-requests':
       return {
-        message: 'Too many failed attempts. Please wait a moment and try again.',
-      };
-    case 'auth/popup-closed-by-user':
-      return {
-        message: 'Google sign-in popup was closed before completing.',
+        message: 'Too many sign-in attempts. Please wait a moment and try again.',
       };
     default:
       return {
         message:
           err instanceof Error
             ? err.message
-            : 'Authentication could not be completed. Please try again.',
+            : 'Sign-in could not be completed. Please try again.',
       };
   }
 }
@@ -206,47 +156,9 @@ export function subscribePIAuth(callback: (user: User | null) => void) {
   return onAuthStateChanged(piAuth, callback);
 }
 
-export async function registerPIWithUsernamePassword(params: {
-  usernameInput: string;
-  password: string;
-  piName: string;
-  piEmail: string;
-  institution: string;
-}): Promise<{ user: User; profile: PIConsentProfile }> {
-  const { username, authEmail } = normalizeUsernameForAuth(params.usernameInput);
-  const credential = await createUserWithEmailAndPassword(
-    piAuth,
-    authEmail,
-    params.password
-  );
-  const user = credential.user;
-
-  const profile: PIConsentProfile = {
-    ownerId: user.uid,
-    username,
-    piName: params.piName.trim().slice(0, 160),
-    piEmail: params.piEmail.trim().slice(0, 254),
-    institution: params.institution.trim().slice(0, 200),
-    consented: true,
-    consentedAt: new Date().toISOString(),
-    consentVersion: CURRENT_CONSENT_VERSION,
-  };
-
-  await createPIProfileDoc(user.uid, profile);
-  return { user, profile };
-}
-
-export async function loginPIWithUsernamePassword(
-  usernameInput: string,
-  password: string
-): Promise<User> {
-  const { authEmail } = normalizeUsernameForAuth(usernameInput);
-  const credential = await signInWithEmailAndPassword(piAuth, authEmail, password);
-  return credential.user;
-}
-
 export async function loginPIWithGoogleAccount(): Promise<User> {
   const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
   const credential = await signInWithPopup(piAuth, provider);
   return credential.user;
 }
