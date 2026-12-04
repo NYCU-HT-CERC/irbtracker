@@ -1,0 +1,494 @@
+import React, { useEffect, useState } from 'react';
+import { Trash2, X } from 'lucide-react';
+import {
+  IRBProject,
+  IRBStatus,
+  PIRole,
+  ReminderMilestone,
+  ReminderRecord,
+} from '../types/irb';
+import {
+  createDefaultReminders,
+  formatShortTimestamp,
+  MILESTONE_META,
+  MILESTONE_ORDER,
+} from '../utils/irbHelpers';
+
+interface ProjectFormModalProps {
+  isOpen: boolean;
+  editingProject: IRBProject | null;
+  suggestedCode: string;
+  onClose: () => void;
+  onSave: (project: IRBProject) => void;
+  onDelete?: (projectId: string) => void;
+}
+
+const STATUS_OPTIONS: IRBStatus[] = [
+  'Approved / Active',
+  'Under Review',
+  'Preparation',
+];
+
+const ROLE_OPTIONS: PIRole[] = ['PI', 'Co-PI'];
+
+export function ProjectFormModal({
+  isOpen,
+  editingProject,
+  suggestedCode,
+  onClose,
+  onSave,
+  onDelete,
+}: ProjectFormModalProps) {
+  const [title, setTitle] = useState('');
+  const [protocolCode, setProtocolCode] = useState('');
+  const [status, setStatus] = useState<IRBStatus>('Approved / Active');
+  const [piRole, setPiRole] = useState<PIRole>('PI');
+  const [responsibleName, setResponsibleName] = useState('');
+  const [responsibleEmail, setResponsibleEmail] = useState('');
+  const [expirationDate, setExpirationDate] = useState('');
+  const [approvalDate, setApprovalDate] = useState('');
+  const [notes, setNotes] = useState('');
+  const [reminders, setReminders] = useState<Record<ReminderMilestone, ReminderRecord>>(
+    createDefaultReminders()
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (editingProject) {
+      setTitle(editingProject.title);
+      setProtocolCode(editingProject.protocolCode);
+      setStatus(editingProject.status);
+      setPiRole(editingProject.piRole);
+      setResponsibleName(editingProject.responsibleName);
+      setResponsibleEmail(editingProject.responsibleEmail);
+      setExpirationDate(editingProject.expirationDate ?? '');
+      setApprovalDate(editingProject.approvalDate ?? '');
+      setNotes(editingProject.notes);
+      setReminders({
+        '6m': { ...editingProject.reminders['6m'] },
+        '3m': { ...editingProject.reminders['3m'] },
+        '1m': { ...editingProject.reminders['1m'] },
+      });
+    } else {
+      setTitle('');
+      setProtocolCode(suggestedCode);
+      setStatus('Approved / Active');
+      setPiRole('PI');
+      setResponsibleName('');
+      setResponsibleEmail('');
+      setExpirationDate('');
+      setApprovalDate('');
+      setNotes('');
+      setReminders(createDefaultReminders());
+    }
+    setError(null);
+    setConfirmingDelete(false);
+  }, [isOpen, editingProject, suggestedCode]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  const toggleReminderSent = (milestone: ReminderMilestone) => {
+    setReminders((prev) => {
+      const current = prev[milestone];
+      const nextSent = !current.sent;
+      return {
+        ...prev,
+        [milestone]: {
+          sent: nextSent,
+          sentAt: nextSent ? current.sentAt || new Date().toISOString() : null,
+          sentTo: nextSent ? responsibleEmail.trim() || current.sentTo : null,
+        },
+      };
+    });
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedTitle = title.trim();
+    const trimmedCode = protocolCode.trim() || suggestedCode;
+    const trimmedResp = responsibleName.trim();
+    const trimmedEmail = responsibleEmail.trim();
+
+    if (!trimmedTitle) {
+      setError('Please enter a project title.');
+      return;
+    }
+    if (!trimmedResp) {
+      setError('Please enter the name of the responsible person.');
+      return;
+    }
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setError('Please enter a valid email address for the responsible person.');
+      return;
+    }
+    if (status === 'Approved / Active' && !expirationDate) {
+      setError(
+        'Approved / Active projects require an IRB Expiration Date to calculate 6-, 3-, and 1-month renewal reminders.'
+      );
+      return;
+    }
+
+    const savedProject: IRBProject = {
+      id:
+        editingProject?.id ??
+        `prj-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      protocolCode: trimmedCode,
+      title: trimmedTitle,
+      status,
+      piRole,
+      responsibleName: trimmedResp,
+      responsibleEmail: trimmedEmail,
+      expirationDate: expirationDate || null,
+      approvalDate: approvalDate || null,
+      notes: notes.trim(),
+      reminders,
+      updatedAt: new Date().toISOString(),
+    };
+
+    onSave(savedProject);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[2px]"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="project-modal-title"
+      onClick={onClose}
+    >
+      <div
+        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+          <div>
+            <h2
+              id="project-modal-title"
+              className="text-lg font-bold text-slate-900"
+            >
+              {editingProject ? 'Edit IRB Project' : 'New IRB Project'}
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              {editingProject
+                ? 'Update protocol details, IRB stage, expiration timeline, or reminder statuses.'
+                : 'Add a research protocol to track IRB approval and renewal deadlines.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Form Body */}
+        <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-hidden">
+          <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+            {error && (
+              <div
+                role="alert"
+                className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+              >
+                {error}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="irb-title"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Project Name <span className="text-red-500">*</span>
+                </label>
+                <input
+                  id="irb-title"
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g., Pediatric Nutrition Analysis"
+                  className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                  required
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="irb-code"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Protocol ID
+                </label>
+                <input
+                  id="irb-code"
+                  type="text"
+                  value={protocolCode}
+                  onChange={(e) => setProtocolCode(e.target.value)}
+                  placeholder="PRJ-0007"
+                  className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 tabular-nums-mono placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="irb-status"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  IRB Status
+                </label>
+                <select
+                  id="irb-status"
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value as IRBStatus)}
+                  className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                >
+                  {STATUS_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <span className="block text-xs font-semibold text-slate-700">
+                  PI Role on Project
+                </span>
+                <div className="mt-1.5 grid grid-cols-2 gap-2">
+                  {ROLE_OPTIONS.map((role) => {
+                    const active = piRole === role;
+                    return (
+                      <button
+                        key={role}
+                        type="button"
+                        onClick={() => setPiRole(role)}
+                        className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+                          active
+                            ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
+                            : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        {role}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="irb-resp-name"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Responsible Person <span className="text-red-500">*</span>
+                </label>
+                <input
+                  id="irb-resp-name"
+                  type="text"
+                  value={responsibleName}
+                  onChange={(e) => setResponsibleName(e.target.value)}
+                  placeholder="e.g., Dr. Alice Smith"
+                  className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                  required
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="irb-resp-email"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Responsible Email (for Reminders)
+                </label>
+                <input
+                  id="irb-resp-email"
+                  type="email"
+                  value={responsibleEmail}
+                  onChange={(e) => setResponsibleEmail(e.target.value)}
+                  placeholder="alice@university.edu"
+                  className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="irb-expiration"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Expiration Date{' '}
+                  {status === 'Approved / Active' ? (
+                    <span className="text-red-500">*</span>
+                  ) : (
+                    <span className="font-normal text-slate-400">(optional)</span>
+                  )}
+                </label>
+                <input
+                  id="irb-expiration"
+                  type="date"
+                  value={expirationDate}
+                  onChange={(e) => setExpirationDate(e.target.value)}
+                  className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 tabular-nums-mono focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="irb-approval"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Approval / Submission Date{' '}
+                  <span className="font-normal text-slate-400">(optional)</span>
+                </label>
+                <input
+                  id="irb-approval"
+                  type="date"
+                  value={approvalDate}
+                  onChange={(e) => setApprovalDate(e.target.value)}
+                  className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 tabular-nums-mono focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="irb-notes"
+                className="block text-xs font-semibold text-slate-700"
+              >
+                IRB Decision &amp; Renewal Notes
+              </label>
+              <textarea
+                id="irb-notes"
+                rows={3}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Add IRB decision timeline details, amendment notes, or submission requirements..."
+                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+              />
+            </div>
+
+            {/* Reminder Status Overrides */}
+            <div className="border-t border-slate-100 pt-4">
+              <p className="text-xs font-semibold text-slate-700">
+                Reminder Delivery Status (6 / 3 / 1 Month)
+              </p>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Toggle manually if a reminder was sent outside the app or needs to be reset.
+              </p>
+              <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                {MILESTONE_ORDER.map((m) => {
+                  const rec = reminders[m];
+                  return (
+                    <label
+                      key={m}
+                      className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 transition-colors ${
+                        rec.sent
+                          ? 'border-emerald-200 bg-emerald-50/60'
+                          : 'border-slate-200 bg-slate-50/50 hover:bg-slate-50'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={rec.sent}
+                        onChange={() => toggleReminderSent(m)}
+                        className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-slate-900">
+                          {MILESTONE_META[m].label}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          {rec.sent
+                            ? rec.sentAt
+                              ? `Sent ${formatShortTimestamp(rec.sentAt)}`
+                              : 'Marked sent'
+                            : 'Not sent'}
+                        </p>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Footer */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/70 px-6 py-4">
+            <div>
+              {editingProject && onDelete && (
+                <>
+                  {confirmingDelete ? (
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-red-700">
+                        Delete this project?
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onDelete(editingProject.id)}
+                        className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-red-700 whitespace-nowrap"
+                      >
+                        Confirm Delete
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmingDelete(false)}
+                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmingDelete(true)}
+                      className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 whitespace-nowrap"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      Delete Project
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 whitespace-nowrap"
+              >
+                {editingProject ? 'Save Changes' : 'Create Project'}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

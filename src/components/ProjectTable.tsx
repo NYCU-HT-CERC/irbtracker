@@ -1,0 +1,342 @@
+import {
+  ArrowDown,
+  ArrowUp,
+  Calendar,
+  CheckCircle2,
+  Mail,
+  Pencil,
+  Plus,
+  RotateCcw,
+} from 'lucide-react';
+import { IRBProject, ReminderMilestone } from '../types/irb';
+import {
+  formatDisplayDate,
+  formatShortTimestamp,
+  getDaysRemaining,
+  getInitials,
+  getMilestoneState,
+  getVisibleMilestones,
+  MILESTONE_META,
+} from '../utils/irbHelpers';
+
+interface ProjectTableProps {
+  projects: IRBProject[];
+  totalCount: number;
+  sortDirection: 'asc' | 'desc';
+  onToggleSortDirection: () => void;
+  onEditProject: (project: IRBProject) => void;
+  onOpenReminder: (project: IRBProject, milestone: ReminderMilestone) => void;
+  onResetFilters: () => void;
+  onCreateProject: () => void;
+}
+
+const MILESTONE_LABEL_STYLE: Record<ReminderMilestone, string> = {
+  '6m': 'text-amber-700',
+  '3m': 'text-orange-700',
+  '1m': 'text-red-700',
+};
+
+export function ProjectTable({
+  projects,
+  totalCount,
+  sortDirection,
+  onToggleSortDirection,
+  onEditProject,
+  onOpenReminder,
+  onResetFilters,
+  onCreateProject,
+}: ProjectTableProps) {
+  if (projects.length === 0) {
+    const isFilteredEmpty = totalCount > 0;
+    return (
+      <div className="rounded-xl border border-slate-200 bg-white px-6 py-16 text-center">
+        <p className="text-base font-semibold text-slate-900">
+          {isFilteredEmpty
+            ? 'No IRB projects match the current filter'
+            : 'No IRB projects recorded yet'}
+        </p>
+        <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-500">
+          {isFilteredEmpty
+            ? 'Adjust your status selection, PI role filter, or search query to see other protocols.'
+            : 'Add your first IRB protocol to start tracking approval status, expiration dates, and 6-, 3-, and 1-month renewal reminders.'}
+        </p>
+        <div className="mt-5 flex items-center justify-center gap-3">
+          {isFilteredEmpty ? (
+            <button
+              type="button"
+              onClick={onResetFilters}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap"
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              Reset Filters
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onCreateProject}
+              className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-indigo-700 whitespace-nowrap"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              New IRB Project
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[960px] border-collapse text-left">
+          <thead>
+            <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+              <th scope="col" className="py-3.5 pr-4 pl-6">
+                Project Name
+              </th>
+              <th scope="col" className="px-4 py-3.5">
+                Status
+              </th>
+              <th scope="col" className="px-4 py-3.5">
+                Responsible
+              </th>
+              <th scope="col" className="px-4 py-3.5">
+                PI Role
+              </th>
+              <th scope="col" className="px-4 py-3.5">
+                <button
+                  type="button"
+                  onClick={onToggleSortDirection}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-slate-600 uppercase transition-colors hover:text-slate-900 whitespace-nowrap"
+                  title="Toggle expiration date sort order"
+                >
+                  <span>Expiration</span>
+                  {sortDirection === 'asc' ? (
+                    <ArrowUp className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+                  ) : (
+                    <ArrowDown className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+                  )}
+                </button>
+              </th>
+              <th scope="col" className="px-4 py-3.5">
+                Automated Reminders
+              </th>
+              <th scope="col" className="py-3.5 pr-6 pl-4 text-right">
+                Actions
+              </th>
+            </tr>
+          </thead>
+
+          <tbody className="divide-y divide-slate-100">
+            {projects.map((project) => {
+              const daysRemaining = getDaysRemaining(project.expirationDate);
+              const visibleMilestones = getVisibleMilestones(project);
+              const isApprovedWithDate =
+                project.status === 'Approved / Active' && Boolean(project.expirationDate);
+
+              const countdownText =
+                daysRemaining === null
+                  ? null
+                  : daysRemaining < 0
+                  ? `${Math.abs(daysRemaining)} days overdue`
+                  : daysRemaining === 0
+                  ? 'Expires today'
+                  : `${daysRemaining} days remaining`;
+
+              const countdownColor =
+                daysRemaining === null
+                  ? 'text-slate-500'
+                  : daysRemaining <= 30
+                  ? 'text-red-600 font-medium'
+                  : daysRemaining <= 60
+                  ? 'text-amber-700 font-medium'
+                  : 'text-slate-500';
+
+              const statusColor =
+                project.status === 'Approved / Active'
+                  ? 'text-emerald-700 bg-emerald-50/90'
+                  : project.status === 'Under Review'
+                  ? 'text-blue-700 bg-blue-50/90'
+                  : 'text-slate-700 bg-slate-100';
+
+              return (
+                <tr
+                  key={project.id}
+                  className="transition-colors duration-150 hover:bg-slate-50/70"
+                >
+                  {/* PROJECT NAME */}
+                  <td className="py-4 pr-4 pl-6 align-middle">
+                    <div className="max-w-[260px]">
+                      <p className="text-sm font-semibold text-slate-900">
+                        {project.title}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500 tabular-nums-mono">
+                        ID: {project.protocolCode}
+                      </p>
+                    </div>
+                  </td>
+
+                  {/* STATUS */}
+                  <td className="px-4 py-4 align-middle whitespace-nowrap">
+                    <span
+                      className={`inline-block rounded-md px-2.5 py-1 text-xs font-medium ${statusColor}`}
+                    >
+                      {project.status}
+                    </span>
+                  </td>
+
+                  {/* RESPONSIBLE */}
+                  <td className="px-4 py-4 align-middle">
+                    <div className="flex items-center gap-3">
+                      <div
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-xs font-semibold text-indigo-700"
+                        aria-hidden="true"
+                      >
+                        {getInitials(project.responsibleName)}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-slate-900">
+                          {project.responsibleName}
+                        </p>
+                        <p className="truncate text-xs text-slate-500">
+                          {project.responsibleEmail || 'No email set'}
+                        </p>
+                      </div>
+                    </div>
+                  </td>
+
+                  {/* PI ROLE */}
+                  <td className="px-4 py-4 align-middle whitespace-nowrap">
+                    <span
+                      className={`inline-block rounded-md border px-2.5 py-0.5 text-xs font-semibold ${
+                        project.piRole === 'PI'
+                          ? 'border-slate-300 bg-white text-slate-800'
+                          : 'border-slate-200 bg-slate-50 text-slate-600'
+                      }`}
+                    >
+                      {project.piRole}
+                    </span>
+                  </td>
+
+                  {/* EXPIRATION */}
+                  <td className="px-4 py-4 align-middle whitespace-nowrap">
+                    {project.expirationDate ? (
+                      <div>
+                        <div className="flex items-center gap-1.5 text-sm font-medium text-slate-800 tabular-nums-mono">
+                          <Calendar
+                            className="h-3.5 w-3.5 text-slate-400"
+                            aria-hidden="true"
+                          />
+                          <span>{formatDisplayDate(project.expirationDate)}</span>
+                        </div>
+                        {countdownText && (
+                          <p
+                            className={`mt-0.5 text-xs tabular-nums-mono ${countdownColor}`}
+                          >
+                            {countdownText}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="text-sm italic text-slate-400">
+                        Not applicable
+                      </span>
+                    )}
+                  </td>
+
+                  {/* AUTOMATED REMINDERS (6M / 3M / 1M) */}
+                  <td className="px-4 py-4 align-middle">
+                    {visibleMilestones.length > 0 ? (
+                      <div className="flex flex-col gap-1.5">
+                        {visibleMilestones.map((milestone) => {
+                          const state = getMilestoneState(project, milestone);
+                          const record = project.reminders[milestone];
+                          const meta = MILESTONE_META[milestone];
+
+                          return (
+                            <div
+                              key={milestone}
+                              className="flex items-center gap-3 whitespace-nowrap"
+                            >
+                              <span
+                                className={`w-[58px] text-xs font-semibold ${MILESTONE_LABEL_STYLE[milestone]}`}
+                              >
+                                {meta.label}
+                              </span>
+
+                              {state === 'sent' ? (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenReminder(project, milestone)}
+                                  title={
+                                    record.sentAt
+                                      ? `Sent on ${formatShortTimestamp(record.sentAt)} — click to view or resend`
+                                      : 'Sent — click to view or resend'
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 whitespace-nowrap"
+                                >
+                                  <CheckCircle2
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                  />
+                                  <span>Sent</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenReminder(project, milestone)}
+                                  className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                                    milestone === '1m' ||
+                                    (daysRemaining !== null && daysRemaining <= 30)
+                                      ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
+                                      : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                                  }`}
+                                >
+                                  <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>Remind to Send</span>
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : isApprovedWithDate ? (
+                      <div className="flex items-center gap-3 whitespace-nowrap">
+                        <span className="text-xs font-medium text-emerald-700">
+                          No reminder due yet
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onOpenReminder(project, '6m')}
+                          className="text-xs font-medium text-slate-400 underline-offset-2 transition-colors hover:text-indigo-600 hover:underline"
+                        >
+                          Send 6M early
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="text-sm text-slate-400">—</span>
+                    )}
+                  </td>
+
+                  {/* ACTIONS (EDIT) */}
+                  <td className="py-4 pr-6 pl-4 text-right align-middle whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={() => onEditProject(project)}
+                      aria-label={`Edit ${project.title}`}
+                      title="Edit project"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-transparent px-2.5 text-xs font-medium text-slate-500 transition-colors hover:border-slate-200 hover:bg-white hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600"
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                      <span className="hidden xl:inline">Edit</span>
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

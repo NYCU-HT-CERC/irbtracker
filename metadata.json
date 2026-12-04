@@ -1,0 +1,6 @@
+{
+  "name": "IRB Project Overview",
+  "description": "Academic IRB portfolio and renewal compliance tracker with 6-, 3-, and 1-month Gmail reminders, PI/Co-PI role tracking, Google Drive sync, and CSV backup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
