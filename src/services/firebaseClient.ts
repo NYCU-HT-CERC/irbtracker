@@ -36,11 +36,47 @@ import {
   sanitizePIProfile,
 } from '../utils/irbHelpers';
 
+export const WORKSPACE_SCOPES = [
+  'https://www.googleapis.com/auth/gmail.send',
+  'https://www.googleapis.com/auth/drive.file',
+];
+
 const SAFE_DOC_ID_PATTERN = /^[a-zA-Z0-9_-]{1,128}$/;
 
 export const firebaseApp = initializeApp(firebaseConfig);
 export const piAuth = getAuth(firebaseApp);
 export const db = getFirestore(firebaseApp, firebaseConfig.firestoreDatabaseId);
+
+// In-memory OAuth access token cache only (never persisted to localStorage/sessionStorage)
+let cachedWorkspaceAccessToken: string | null = null;
+const tokenListeners = new Set<(token: string | null) => void>();
+
+function notifyWorkspaceTokenChange() {
+  for (const listener of tokenListeners) {
+    listener(cachedWorkspaceAccessToken);
+  }
+}
+
+export function getWorkspaceAccessToken(): string | null {
+  return cachedWorkspaceAccessToken;
+}
+
+export function clearWorkspaceAccessToken(): void {
+  if (cachedWorkspaceAccessToken !== null) {
+    cachedWorkspaceAccessToken = null;
+    notifyWorkspaceTokenChange();
+  }
+}
+
+export function subscribeWorkspaceToken(
+  listener: (token: string | null) => void
+): () => void {
+  tokenListeners.add(listener);
+  listener(cachedWorkspaceAccessToken);
+  return () => {
+    tokenListeners.delete(listener);
+  };
+}
 
 // --- Startup Firestore Connection Validation ---
 async function testConnection() {
@@ -151,19 +187,69 @@ export function mapAuthError(err: unknown): { message: string } {
   }
 }
 
-// --- PI Authentication ---
+// --- PI Authentication (Single Unified Google Sign-In + Workspace Scopes) ---
 export function subscribePIAuth(callback: (user: User | null) => void) {
-  return onAuthStateChanged(piAuth, callback);
+  return onAuthStateChanged(piAuth, (user) => {
+    if (!user) {
+      clearWorkspaceAccessToken();
+    }
+    callback(user);
+  });
+}
+
+function buildGoogleWorkspaceProvider(options?: {
+  selectAccount?: boolean;
+  loginHint?: string | null;
+}) {
+  const provider = new GoogleAuthProvider();
+  WORKSPACE_SCOPES.forEach((scope) => provider.addScope(scope));
+  const customParams: Record<string, string> = {};
+  if (options?.selectAccount) {
+    customParams.prompt = 'select_account';
+  }
+  if (options?.loginHint) {
+    customParams.login_hint = options.loginHint;
+  }
+  if (Object.keys(customParams).length > 0) {
+    provider.setCustomParameters(customParams);
+  }
+  return provider;
 }
 
 export async function loginPIWithGoogleAccount(): Promise<User> {
-  const provider = new GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: 'select_account' });
-  const credential = await signInWithPopup(piAuth, provider);
-  return credential.user;
+  const provider = buildGoogleWorkspaceProvider({ selectAccount: true });
+  const credentialResult = await signInWithPopup(piAuth, provider);
+  const oauthCredential = GoogleAuthProvider.credentialFromResult(credentialResult);
+  cachedWorkspaceAccessToken = oauthCredential?.accessToken ?? null;
+  notifyWorkspaceTokenChange();
+  return credentialResult.user;
+}
+
+/**
+ * Refreshes the in-memory Gmail & Drive OAuth access token for the already signed-in PI
+ * (only needed after a full page reload or 1-hour token expiration).
+ */
+export async function refreshWorkspaceAccessToken(): Promise<{
+  user: User;
+  accessToken: string;
+}> {
+  const currentEmail = piAuth.currentUser?.email ?? null;
+  const provider = buildGoogleWorkspaceProvider({
+    selectAccount: !currentEmail,
+    loginHint: currentEmail,
+  });
+  const credentialResult = await signInWithPopup(piAuth, provider);
+  const oauthCredential = GoogleAuthProvider.credentialFromResult(credentialResult);
+  if (!oauthCredential?.accessToken) {
+    throw new Error('Could not refresh Gmail & Drive permission. Please try again.');
+  }
+  cachedWorkspaceAccessToken = oauthCredential.accessToken;
+  notifyWorkspaceTokenChange();
+  return { user: credentialResult.user, accessToken: cachedWorkspaceAccessToken };
 }
 
 export async function logoutPIAccount(): Promise<void> {
+  clearWorkspaceAccessToken();
   await signOut(piAuth);
 }
 

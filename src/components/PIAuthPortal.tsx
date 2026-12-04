@@ -1,14 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
+  ArrowRight,
   CheckCircle2,
   ClipboardCheck,
   FileSpreadsheet,
+  HardDrive,
   Loader2,
   Lock,
   Mail,
   ShieldCheck,
-  UserPlus,
+  UserCheck,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { PIConsentProfile } from '../types/irb';
@@ -139,8 +141,8 @@ export function PIAuthPortal({
         </h1>
         <p className="mt-1.5 text-sm text-slate-500">
           Track IRB submissions, monitor approval and expiration timelines, and send
-          6-, 3-, and 1-month renewal reminders to your research team in one private
-          workspace.
+          6-, 3-, and 1.5-month (6-week) renewal reminders to your research team in one
+          private workspace.
         </p>
       </div>
 
@@ -158,38 +160,88 @@ export function PIAuthPortal({
           )}
 
           {!pendingProfileUser ? (
-            /* STEP 1: SIGN IN OR REGISTER VIA GOOGLE */
+            /* STEP 1: VISUAL WORKFLOW INFOGRAPHIC + GOOGLE SIGN-IN */
             <div className="space-y-6">
-              <div className="space-y-3">
-                <div className="flex items-start gap-3 rounded-lg border border-slate-200/80 bg-slate-50/70 p-3.5">
-                  <UserPlus className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
-                  <div className="text-xs leading-relaxed text-slate-600">
-                    <p className="font-semibold text-slate-900">
-                      First-Time PI Registration
+              {/* 3-Step Visual Infographic */}
+              <div
+                aria-label="How it works"
+                className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-5"
+              >
+                <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-[1fr_auto_1fr_auto_1fr]">
+                  {/* Step 1 */}
+                  <div className="flex flex-col items-center text-center">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-600 shadow-2xs">
+                      <UserCheck className="h-5 w-5" aria-hidden="true" />
+                    </div>
+                    <p className="mt-2.5 text-xs font-semibold text-slate-900">
+                      1. Sign In
                     </p>
-                    <p className="mt-0.5">
-                      Sign in with your Google account, confirm your PI profile and
-                      IRB tracking consent once, and start managing your protocols.
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      Google account
+                    </p>
+                  </div>
+
+                  {/* Connector 1 -> 2 */}
+                  <div
+                    className="hidden items-center justify-center text-slate-300 sm:flex"
+                    aria-hidden="true"
+                  >
+                    <ArrowRight className="h-4 w-4" />
+                  </div>
+
+                  {/* Step 2 */}
+                  <div className="flex flex-col items-center text-center">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-emerald-100 bg-emerald-50 text-emerald-600 shadow-2xs">
+                      <ClipboardCheck className="h-5 w-5" aria-hidden="true" />
+                    </div>
+                    <p className="mt-2.5 text-xs font-semibold text-slate-900">
+                      2. Consent Once
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      New PIs only
+                    </p>
+                  </div>
+
+                  {/* Connector 2 -> 3 */}
+                  <div
+                    className="hidden items-center justify-center text-slate-300 sm:flex"
+                    aria-hidden="true"
+                  >
+                    <ArrowRight className="h-4 w-4" />
+                  </div>
+
+                  {/* Step 3 */}
+                  <div className="flex flex-col items-center text-center">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 text-blue-600 shadow-2xs">
+                      <Lock className="h-5 w-5" aria-hidden="true" />
+                    </div>
+                    <p className="mt-2.5 text-xs font-semibold text-slate-900">
+                      3. Private Hub
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      Only you see yours
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3 rounded-lg border border-slate-200/80 bg-slate-50/70 p-3.5">
-                  <Lock className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
-                  <div className="text-xs leading-relaxed text-slate-600">
-                    <p className="font-semibold text-slate-900">
-                      Private Per-PI Access
-                    </p>
-                    <p className="mt-0.5">
-                      Returning PIs go straight to their own dashboard. Other PIs
-                      cannot view or modify your IRB protocols, and another PI can
-                      register anytime by signing out and choosing their account.
-                    </p>
-                  </div>
+                {/* Compact Capability Strip */}
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-t border-slate-200/70 pt-3.5 text-[11px] font-medium text-slate-500">
+                  <span className="inline-flex items-center gap-1.5">
+                    <ShieldCheck className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+                    Isolated per PI
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Mail className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
+                    6 / 3 / 1.5 M Gmail Alerts
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <HardDrive className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                    Drive &amp; CSV Backup
+                  </span>
                 </div>
               </div>
 
-              <div className="space-y-3 pt-1">
+              <div className="space-y-2.5">
                 <GoogleSignInButton
                   onClick={handleGoogleContinue}
                   disabled={googleLoading}
@@ -200,9 +252,6 @@ export function PIAuthPortal({
                   }
                   className="w-full"
                 />
-                <p className="text-center text-xs text-slate-400">
-                  Works immediately for new and returning Principal Investigators.
-                </p>
               </div>
             </div>
           ) : (
@@ -334,7 +383,7 @@ export function PIAuthPortal({
                   <span className="text-xs leading-relaxed text-slate-600">
                     <strong className="inline-flex items-center gap-1 text-slate-900">
                       <Mail className="h-3.5 w-3.5 text-indigo-600" />
-                      6-, 3-, and 1-Month Renewal Alerts:
+                      6-, 3-, and 1.5-Month (6-Week) Renewal Alerts:
                     </strong>{' '}
                     I authorize tracking renewal timelines and preparing advance
                     reminder emails (sent via Gmail only after explicit confirmation).

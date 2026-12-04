@@ -39,17 +39,14 @@ import {
   deletePIProjectDoc,
   fetchPIProfileDoc,
   logoutPIAccount,
+  refreshWorkspaceAccessToken,
   subscribePIAuth,
   subscribeToPIProjects,
+  subscribeWorkspaceToken,
   updatePIProfileDoc,
   updatePIProjectDoc,
   updatePIProjectRemindersDoc,
 } from './services/firebaseClient';
-import {
-  googleSignIn as workspaceGoogleSignIn,
-  initAuth as initWorkspaceAuth,
-  logout as workspaceLogout,
-} from './services/googleWorkspace';
 import { SummaryCards, SummaryCounts } from './components/SummaryCards';
 import { ProjectTable } from './components/ProjectTable';
 import { ProjectFormModal } from './components/ProjectFormModal';
@@ -99,10 +96,9 @@ export default function App() {
   } | null>(null);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
 
-  // Secondary Google Workspace OAuth state (isolated for Gmail & Drive only)
-  const [workspaceUser, setWorkspaceUser] = useState<User | null>(null);
-  const [isGoogleConnected, setIsGoogleConnected] = useState(false);
-  const [isSigningInWorkspace, setIsSigningInWorkspace] = useState(false);
+  // Unified Google Workspace access token state (populated automatically on PI Google Sign-In)
+  const [hasWorkspaceToken, setHasWorkspaceToken] = useState(false);
+  const [isRefreshingWorkspace, setIsRefreshingWorkspace] = useState(false);
 
   // Toasts
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -198,56 +194,38 @@ export default function App() {
     return () => unsubscribe();
   }, [piUser, piProfile?.consented, pushToast]);
 
-  // 4. Secondary Google Workspace Auth Listener (Gmail + Drive)
+  // 4. Track in-memory Gmail & Google Drive access token from the PI's single Google Sign-In
   useEffect(() => {
-    const unsubscribe = initWorkspaceAuth(
-      (user) => {
-        setWorkspaceUser(user);
-        setIsGoogleConnected(true);
-      },
-      () => {
-        setWorkspaceUser(null);
-        setIsGoogleConnected(false);
-      }
-    );
+    const unsubscribe = subscribeWorkspaceToken((token) => {
+      setHasWorkspaceToken(Boolean(token));
+    });
     return () => unsubscribe();
   }, []);
 
-  const handleWorkspaceSignIn = async () => {
-    setIsSigningInWorkspace(true);
+  const isGoogleConnected = Boolean(piUser && hasWorkspaceToken);
+
+  const handleRefreshWorkspaceAccess = async () => {
+    setIsRefreshingWorkspace(true);
     try {
-      const result = await workspaceGoogleSignIn();
-      setWorkspaceUser(result.user);
-      setIsGoogleConnected(true);
+      const result = await refreshWorkspaceAccessToken();
       pushToast(
         'success',
-        'Google Workspace connected',
-        `Gmail & Drive active for ${result.user.email || result.user.displayName || 'Google user'}.`
+        'Gmail & Google Drive ready',
+        `Session refreshed for ${result.user.email || result.user.displayName || 'your Google account'}.`
       );
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : 'Google sign-in was cancelled or failed.';
-      pushToast('error', 'Google connection unsuccessful', msg);
+        err instanceof Error
+          ? err.message
+          : 'Could not refresh Gmail & Drive permission.';
+      pushToast('error', 'Reconnect unsuccessful', msg);
     } finally {
-      setIsSigningInWorkspace(false);
+      setIsRefreshingWorkspace(false);
     }
-  };
-
-  const handleWorkspaceSignOut = async () => {
-    await workspaceLogout();
-    setWorkspaceUser(null);
-    setIsGoogleConnected(false);
-    pushToast('info', 'Disconnected Google Workspace');
   };
 
   const handlePISignOut = async (forNewRegistration = false) => {
     try {
-      // Also sign out Workspace session so another PI on the same device never inherits Gmail/Drive tokens
-      if (isGoogleConnected) {
-        await workspaceLogout().catch(() => undefined);
-        setWorkspaceUser(null);
-        setIsGoogleConnected(false);
-      }
       await logoutPIAccount();
       setActiveFilter('all');
       setPiRoleFilter('all');
@@ -845,9 +823,9 @@ export default function App() {
         milestone={reminderTarget?.milestone ?? null}
         defaultCcEmail={piProfile.piEmail || null}
         isGoogleConnected={isGoogleConnected}
-        googleEmail={workspaceUser?.email ?? null}
-        isSigningIn={isSigningInWorkspace}
-        onGoogleSignIn={handleWorkspaceSignIn}
+        googleEmail={piUser.email ?? null}
+        isSigningIn={isRefreshingWorkspace}
+        onGoogleSignIn={handleRefreshWorkspaceAccess}
         onClose={() => setReminderTarget(null)}
         onMarkSent={(pid, m, sentTo) => void handleMarkReminderSent(pid, m, sentTo)}
         onResetSent={(pid, m) => void handleResetReminderSent(pid, m)}
@@ -860,11 +838,10 @@ export default function App() {
         projects={projects}
         piProfile={piProfile}
         isGoogleConnected={isGoogleConnected}
-        googleUserName={workspaceUser?.displayName ?? null}
-        googleEmail={workspaceUser?.email ?? null}
-        isSigningIn={isSigningInWorkspace}
-        onGoogleSignIn={handleWorkspaceSignIn}
-        onGoogleSignOut={handleWorkspaceSignOut}
+        googleUserName={piUser.displayName ?? piProfile.piName}
+        googleEmail={piUser.email ?? piProfile.piEmail ?? null}
+        isSigningIn={isRefreshingWorkspace}
+        onGoogleSignIn={handleRefreshWorkspaceAccess}
         onReplaceProjects={(nextProjects) => void handleReplaceProjects(nextProjects)}
         onMergeProjects={(incoming) => void handleMergeCsvProjects(incoming)}
         onRestoreSampleData={() => {

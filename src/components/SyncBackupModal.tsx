@@ -8,7 +8,6 @@ import {
   FileSpreadsheet,
   HardDrive,
   Loader2,
-  LogOut,
   RefreshCw,
   RotateCcw,
   Trash2,
@@ -40,7 +39,6 @@ interface SyncBackupModalProps {
   googleEmail: string | null;
   isSigningIn: boolean;
   onGoogleSignIn: () => Promise<void>;
-  onGoogleSignOut: () => Promise<void>;
   onReplaceProjects: (projects: IRBProject[]) => void;
   onRestorePIProfile?: (profile: PIConsentProfile) => void;
   onMergeProjects: (incoming: IRBProject[]) => void;
@@ -66,7 +64,6 @@ export function SyncBackupModal({
   googleEmail,
   isSigningIn,
   onGoogleSignIn,
-  onGoogleSignOut,
   onReplaceProjects,
   onRestorePIProfile,
   onMergeProjects,
@@ -242,11 +239,11 @@ export function SyncBackupModal({
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
           <div>
             <h2 id="sync-modal-title" className="text-lg font-bold text-slate-900">
-              Google Drive Sync, Gmail &amp; CSV Backup
+              Google Drive Backup &amp; CSV Export
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              Your IRB protocols sync privately to your PI account. Connect Google for
-              Gmail reminders and Drive backups, or export/import CSV anytime.
+              Your IRB protocols are saved automatically to your private PI workspace.
+              Back up to Google Drive or export/import CSV files anytime.
             </p>
           </div>
           <button
@@ -271,34 +268,24 @@ export function SyncBackupModal({
                   Google Workspace (Gmail &amp; Google Drive)
                 </h3>
               </div>
-              {isGoogleConnected && (
-                <button
-                  type="button"
-                  onClick={onGoogleSignOut}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 transition-colors hover:text-red-600"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  Sign Out
-                </button>
-              )}
             </div>
 
             {!isGoogleConnected ? (
               <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="text-xs leading-relaxed text-slate-600">
                   <p className="font-semibold text-slate-900">
-                    Sign in to enable Gmail reminders &amp; Google Drive storage
+                    Refresh Google Drive &amp; Gmail access for{' '}
+                    {googleEmail || 'your Google account'}
                   </p>
                   <p className="mt-0.5">
-                    Works offline in browser local storage without signing in. Connect your
-                    Google account to send reminder emails directly and store a backup file
-                    in Google Drive.
+                    For security, temporary Drive and Gmail permissions reset when the
+                    browser tab reloads. Reconnect once to save or load your Drive backup.
                   </p>
                 </div>
                 <GoogleSignInButton
                   onClick={onGoogleSignIn}
                   disabled={isSigningIn}
-                  label={isSigningIn ? 'Signing in...' : 'Sign in with Google'}
+                  label={isSigningIn ? 'Reconnecting...' : 'Reconnect Gmail & Drive'}
                   className="shrink-0"
                 />
               </div>
@@ -450,8 +437,8 @@ export function SyncBackupModal({
               </h3>
             </div>
             <p className="text-xs text-slate-500">
-              Download all protocols, PI roles, expiration dates, and 6/3/1-month reminder
-              statuses as a spreadsheet-ready CSV file, or import a CSV backup.
+              Download all protocols, PI roles, expiration dates, and 6/3/1.5-month (6-week)
+              reminder statuses as a spreadsheet-ready CSV file, or import a CSV backup.
             </p>
 
             <div className="flex flex-wrap items-center gap-2.5">

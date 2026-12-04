@@ -57,7 +57,7 @@ export function ProjectTable({
         <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-500">
           {isFilteredEmpty
             ? 'Adjust your status selection, PI role filter, or search query to see other protocols.'
-            : 'Add your first IRB protocol to start tracking approval status, expiration dates, and 6-, 3-, and 1-month renewal reminders.'}
+            : 'Add your first IRB protocol to start tracking approval status, expiration dates, and 6-, 3-, and 1.5-month (6-week) renewal reminders.'}
         </p>
         <div className="mt-5 flex items-center justify-center gap-3">
           {isFilteredEmpty ? (
@@ -240,7 +240,7 @@ export function ProjectTable({
                     )}
                   </td>
 
-                  {/* AUTOMATED REMINDERS (6 M / 3 M / 1 M) */}
+                  {/* AUTOMATED REMINDERS (6 M / 3 M / 1.5 M) */}
                   <td className="w-[1%] px-3 py-4 align-middle">
                     {visibleMilestones.length > 0 ? (
                       <div className="flex flex-col gap-1.5">
@@ -255,7 +255,8 @@ export function ProjectTable({
                               className="flex items-center gap-2 whitespace-nowrap"
                             >
                               <span
-                                className={`w-[30px] text-xs font-semibold ${MILESTONE_LABEL_STYLE[milestone]}`}
+                                className={`w-[38px] text-xs font-semibold ${MILESTONE_LABEL_STYLE[milestone]}`}
+                                title={meta.label}
                               >
                                 {meta.shortLabel}
                               </span>

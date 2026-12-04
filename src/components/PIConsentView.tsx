@@ -259,12 +259,12 @@ export function PIConsentView({
               <div className="text-xs leading-relaxed text-slate-600">
                 <p className="flex items-center gap-1.5 font-semibold text-slate-900">
                   <Mail className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
-                  2. 6-, 3-, and 1-Month Renewal Notifications
+                  2. 6-, 3-, and 1.5-Month (6-Week) Renewal Notifications
                 </p>
                 <p className="mt-0.5">
-                  I consent to tracking advance 6-, 3-, and 1-month renewal milestones and
-                  preparing reminder emails for responsible study personnel. Emails are sent
-                  via Gmail only after explicit confirmation.
+                  I consent to tracking advance 6-, 3-, and 1.5-month (6-week) renewal
+                  milestones and preparing reminder emails for responsible study personnel.
+                  Emails are sent via Gmail only after explicit confirmation.
                 </p>
               </div>
             </label>

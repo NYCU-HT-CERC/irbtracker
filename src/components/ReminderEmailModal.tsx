@@ -4,6 +4,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  ExternalLink,
   Loader2,
   Mail,
   RotateCcw,
@@ -165,6 +166,24 @@ export function ReminderEmailModal({
       `Recorded for ${project.title}.`
     );
     onClose();
+  };
+
+  const buildMailtoHref = () => {
+    const safeTo = to.trim().replace(/[\r\n]/g, '');
+    const params: string[] = [];
+    const safeCc = cc.trim().replace(/[\r\n]/g, '');
+    if (safeCc) {
+      params.push(`cc=${encodeURIComponent(safeCc)}`);
+    }
+    const safeSubject = subject.trim().replace(/[\r\n]+/g, ' ');
+    if (safeSubject) {
+      params.push(`subject=${encodeURIComponent(safeSubject)}`);
+    }
+    if (body.trim()) {
+      params.push(`body=${encodeURIComponent(body)}`);
+    }
+    const query = params.length > 0 ? `?${params.join('&')}` : '';
+    return `mailto:${encodeURIComponent(safeTo)}${query}`;
   };
 
   const handleReset = () => {
@@ -345,17 +364,17 @@ export function ReminderEmailModal({
               <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="text-xs text-slate-600">
                   <p className="font-semibold text-slate-900">
-                    Connect Google to send directly via Gmail
+                    Refresh Gmail access for {googleEmail || 'your Google account'}
                   </p>
                   <p className="mt-0.5">
-                    Sign in to dispatch this email right from the dashboard, or copy the
-                    draft below to send manually.
+                    For security, Gmail send access resets when the page reloads. Reconnect
+                    once to send directly from here, or copy the draft below.
                   </p>
                 </div>
                 <GoogleSignInButton
                   onClick={onGoogleSignIn}
                   disabled={isSigningIn}
-                  label={isSigningIn ? 'Signing in...' : 'Sign in with Google'}
+                  label={isSigningIn ? 'Reconnecting...' : 'Reconnect Gmail & Drive'}
                   className="shrink-0"
                 />
               </div>
@@ -364,7 +383,21 @@ export function ReminderEmailModal({
 
           {/* Footer */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/70 px-6 py-4">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={buildMailtoHref()}
+                onClick={() =>
+                  onNotify(
+                    'info',
+                    'Opened in your default mail app',
+                    'After sending from Outlook or Apple Mail, click "Mark Sent Manually" to record it.'
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap"
+              >
+                <ExternalLink className="h-3.5 w-3.5 text-slate-500" />
+                Open in Mail App
+              </a>
               <button
                 type="button"
                 onClick={handleCopyDraft}

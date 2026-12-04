@@ -1,85 +1,18 @@
-import { getApps, initializeApp } from 'firebase/app';
-import {
-  getAuth,
-  GoogleAuthProvider,
-  onAuthStateChanged,
-  signInWithPopup,
-  User,
-} from 'firebase/auth';
-import firebaseConfig from '../../firebase-applet-config.json';
 import { DriveBackupMetadata, IRBProject, PIConsentProfile } from '../types/irb';
 import { sanitizeIRBProjectList, sanitizePIProfile } from '../utils/irbHelpers';
+import {
+  clearWorkspaceAccessToken,
+  getWorkspaceAccessToken,
+  WORKSPACE_SCOPES,
+} from './firebaseClient';
 
-export const SCOPES = [
-  'https://www.googleapis.com/auth/gmail.send',
-  'https://www.googleapis.com/auth/drive.file',
-];
+export const SCOPES = WORKSPACE_SCOPES;
 
 export const DRIVE_BACKUP_FILENAME = 'IRB_Portfolio_Tracker_Data.json';
 
-const EMAIL_REGEX = /^[^\s@<>()[\]\\,;:"\r\n]+@[^\s@<>()[\]\\,;:"\r\n]+\.[^\s@<>()[\]\\,;:"\r\n]+$/;
+const EMAIL_REGEX =
+  /^[^\s@<>()[\]\\,;:"\r\n]+@[^\s@<>()[\]\\,;:"\r\n]+\.[^\s@<>()[\]\\,;:"\r\n]+$/;
 const DRIVE_FILE_ID_REGEX = /^[a-zA-Z0-9_-]{10,128}$/;
-
-// Dedicated named Firebase App instance strictly for Gmail & Google Drive OAuth tokens,
-// keeping it completely isolated from the PI's primary username/password Firestore auth session.
-const WORKSPACE_APP_NAME = 'google-workspace';
-const workspaceApp =
-  getApps().find((a) => a.name === WORKSPACE_APP_NAME) ??
-  initializeApp(firebaseConfig, WORKSPACE_APP_NAME);
-const auth = getAuth(workspaceApp);
-
-const provider = new GoogleAuthProvider();
-SCOPES.forEach((scope) => provider.addScope(scope));
-
-// In-memory OAuth access token cache only (never persisted to localStorage/sessionStorage)
-let isSigningIn = false;
-let cachedAccessToken: string | null = null;
-
-export const initAuth = (
-  onAuthSuccess?: (user: User, token: string) => void,
-  onAuthFailure?: () => void
-) => {
-  return onAuthStateChanged(auth, (user: User | null) => {
-    if (user) {
-      if (cachedAccessToken) {
-        onAuthSuccess?.(user, cachedAccessToken);
-      } else if (!isSigningIn) {
-        cachedAccessToken = null;
-        onAuthFailure?.();
-      }
-    } else {
-      cachedAccessToken = null;
-      onAuthFailure?.();
-    }
-  });
-};
-
-export const googleSignIn = async (): Promise<{
-  user: User;
-  accessToken: string;
-}> => {
-  try {
-    isSigningIn = true;
-    const result = await signInWithPopup(auth, provider);
-    const credential = GoogleAuthProvider.credentialFromResult(result);
-    if (!credential?.accessToken) {
-      throw new Error('Could not obtain a Google Workspace access token. Please try again.');
-    }
-    cachedAccessToken = credential.accessToken;
-    return { user: result.user, accessToken: cachedAccessToken };
-  } finally {
-    isSigningIn = false;
-  }
-};
-
-export const getAccessToken = (): string | null => {
-  return cachedAccessToken;
-};
-
-export const logout = async (): Promise<void> => {
-  cachedAccessToken = null;
-  await auth.signOut();
-};
 
 /**
  * Strip CR/LF control characters to prevent MIME header injection.
@@ -150,10 +83,14 @@ export interface SendGmailPayload {
   body: string;
 }
 
-export async function sendGmailReminder(payload: SendGmailPayload): Promise<{ id: string }> {
-  const token = getAccessToken();
+export async function sendGmailReminder(
+  payload: SendGmailPayload
+): Promise<{ id: string }> {
+  const token = getWorkspaceAccessToken();
   if (!token) {
-    throw new Error('Please sign in with Google to send emails through Gmail.');
+    throw new Error(
+      'Your Gmail session needs a quick refresh after reloading the page. Click "Reconnect Gmail & Drive" below to continue.'
+    );
   }
 
   const safeTo = validateAndSanitizeEmail(payload.to);
@@ -189,9 +126,9 @@ export async function sendGmailReminder(payload: SendGmailPayload): Promise<{ id
   );
 
   if (response.status === 401 || response.status === 403) {
-    cachedAccessToken = null;
+    clearWorkspaceAccessToken();
     throw new Error(
-      'Your Google session expired or lacks Gmail send permission. Please sign in with Google again.'
+      'Your Gmail permission expired or was not granted. Click "Reconnect Gmail & Drive" below to refresh access.'
     );
   }
 
@@ -204,9 +141,11 @@ export async function sendGmailReminder(payload: SendGmailPayload): Promise<{ id
 }
 
 export async function findDriveBackupFile(): Promise<DriveBackupMetadata | null> {
-  const token = getAccessToken();
+  const token = getWorkspaceAccessToken();
   if (!token) {
-    throw new Error('Please sign in with Google to access Google Drive.');
+    throw new Error(
+      'Your Google Drive session needs a quick refresh after reloading the page. Click "Reconnect Gmail & Drive" to continue.'
+    );
   }
 
   const query = encodeURIComponent(
@@ -224,14 +163,16 @@ export async function findDriveBackupFile(): Promise<DriveBackupMetadata | null>
   );
 
   if (response.status === 401 || response.status === 403) {
-    cachedAccessToken = null;
+    clearWorkspaceAccessToken();
     throw new Error(
-      'Your Google session expired or lacks Drive permission. Please sign in with Google again.'
+      'Your Google Drive permission expired or was not granted. Click "Reconnect Gmail & Drive" to refresh access.'
     );
   }
 
   if (!response.ok) {
-    throw new Error(`Google Drive request failed (${response.status} ${response.statusText}).`);
+    throw new Error(
+      `Google Drive request failed (${response.status} ${response.statusText}).`
+    );
   }
 
   const data = (await response.json()) as {
@@ -254,9 +195,11 @@ export async function saveProjectsToDrive(
   existingFileId?: string | null,
   piProfile?: PIConsentProfile | null
 ): Promise<DriveBackupMetadata> {
-  const token = getAccessToken();
+  const token = getWorkspaceAccessToken();
   if (!token) {
-    throw new Error('Please sign in with Google to save to Google Drive.');
+    throw new Error(
+      'Your Google Drive session needs a quick refresh. Click "Reconnect Gmail & Drive" to continue.'
+    );
   }
 
   const boundary = '-------irb_portfolio_multipart_boundary_2026';
@@ -302,14 +245,16 @@ export async function saveProjectsToDrive(
   });
 
   if (response.status === 401 || response.status === 403) {
-    cachedAccessToken = null;
+    clearWorkspaceAccessToken();
     throw new Error(
-      'Your Google session expired or lacks Drive permission. Please sign in with Google again.'
+      'Your Google Drive permission expired or was not granted. Click "Reconnect Gmail & Drive" to refresh access.'
     );
   }
 
   if (!response.ok) {
-    throw new Error(`Failed to save to Google Drive (${response.status} ${response.statusText}).`);
+    throw new Error(
+      `Failed to save to Google Drive (${response.status} ${response.statusText}).`
+    );
   }
 
   const saved = (await response.json()) as {
@@ -334,9 +279,11 @@ export async function loadProjectsFromDrive(
   piProfile?: PIConsentProfile | null;
   savedAt?: string;
 }> {
-  const token = getAccessToken();
+  const token = getWorkspaceAccessToken();
   if (!token) {
-    throw new Error('Please sign in with Google to load from Google Drive.');
+    throw new Error(
+      'Your Google Drive session needs a quick refresh. Click "Reconnect Gmail & Drive" to continue.'
+    );
   }
 
   const safeFileId = validateDriveFileId(fileId);
@@ -350,9 +297,9 @@ export async function loadProjectsFromDrive(
   );
 
   if (response.status === 401 || response.status === 403) {
-    cachedAccessToken = null;
+    clearWorkspaceAccessToken();
     throw new Error(
-      'Your Google session expired or lacks Drive permission. Please sign in with Google again.'
+      'Your Google Drive permission expired or was not granted. Click "Reconnect Gmail & Drive" to refresh access.'
     );
   }
 
@@ -385,5 +332,7 @@ export async function loadProjectsFromDrive(
     }
   }
 
-  throw new Error('The Google Drive backup file does not contain valid IRB project records.');
+  throw new Error(
+    'The Google Drive backup file does not contain valid IRB project records.'
+  );
 }

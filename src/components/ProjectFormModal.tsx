@@ -182,7 +182,7 @@ export function ProjectFormModal({
     }
     if (status === 'Approved / Active' && !expirationDate) {
       setError(
-        'Approved / Active projects require an IRB Expiration Date to calculate 6-, 3-, and 1-month renewal reminders.'
+        'Approved / Active projects require an IRB Expiration Date to calculate 6-, 3-, and 1.5-month (6-week) renewal reminders.'
       );
       return;
     }
@@ -466,7 +466,7 @@ export function ProjectFormModal({
             {/* Reminder Status Overrides */}
             <div className="border-t border-slate-100 pt-4">
               <p className="text-xs font-semibold text-slate-700">
-                Reminder Delivery Status (6 / 3 / 1 Month)
+                Reminder Delivery Status (6 M / 3 M / 1.5 M)
               </p>
               <p className="mt-0.5 text-xs text-slate-500">
                 Toggle manually if a reminder was sent outside the app or needs to be reset.

@@ -14,11 +14,16 @@ export const MILESTONE_ORDER: ReminderMilestone[] = ['6m', '3m', '1m'];
 
 export const MILESTONE_META: Record<
   ReminderMilestone,
-  { label: string; shortLabel: string; months: number }
+  { label: string; shortLabel: string; months: number; daysBefore?: number }
 > = {
   '6m': { label: '6 Month', shortLabel: '6 M', months: 6 },
   '3m': { label: '3 Month', shortLabel: '3 M', months: 3 },
-  '1m': { label: '1 Month', shortLabel: '1 M', months: 1 },
+  '1m': {
+    label: '1.5 Month (6 Weeks)',
+    shortLabel: '1.5 M',
+    months: 1.5,
+    daysBefore: 42,
+  },
 };
 
 export function createEmptyReminder(): ReminderRecord {
@@ -96,7 +101,13 @@ export function getMilestoneTargetDate(
 ): Date | null {
   const exp = parseLocalIsoDate(expirationDate);
   if (!exp) return null;
-  return subtractMonths(exp, MILESTONE_META[milestone].months);
+  const meta = MILESTONE_META[milestone];
+  if (meta.daysBefore !== undefined) {
+    const target = new Date(exp.getFullYear(), exp.getMonth(), exp.getDate());
+    target.setDate(target.getDate() - meta.daysBefore);
+    return target;
+  }
+  return subtractMonths(exp, meta.months);
 }
 
 export function getMilestoneState(
@@ -237,7 +248,7 @@ export function buildDefaultReminderEmail(
       ? '(expires today)'
       : `(${daysLeft} days remaining)`;
 
-  const subject = `IRB Renewal Reminder (${label} Notice): ${project.title} [${project.protocolCode}]`;
+  const subject = `IRB Renewal Reminder (${label}): ${project.title} [${project.protocolCode}]`;
 
   const body = [
     `Dear ${project.responsibleName || 'Research Team'},`,
