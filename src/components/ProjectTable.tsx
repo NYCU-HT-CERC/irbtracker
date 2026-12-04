@@ -2,8 +2,7 @@ import {
   ArrowDown,
   ArrowUp,
   Calendar,
-  CheckCircle2,
-  Clock,
+  Check,
   Mail,
   Pencil,
   Plus,
@@ -31,14 +30,6 @@ interface ProjectTableProps {
   onResetFilters: () => void;
   onCreateProject: () => void;
 }
-
-const MILESTONE_LABEL_STYLE: Record<ReminderMilestone, string> = {
-  '6m': 'text-amber-700',
-  '3m': 'text-amber-800',
-  '2m': 'text-orange-700',
-  '1_5m': 'text-rose-700',
-  '1m': 'text-red-700',
-};
 
 export function ProjectTable({
   projects,
@@ -90,7 +81,7 @@ export function ProjectTable({
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[920px] border-collapse text-left">
+        <table className="w-full min-w-[980px] border-collapse text-left">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
               <th scope="col" className="min-w-[280px] py-3.5 pr-3 pl-5">
@@ -255,10 +246,14 @@ export function ProjectTable({
                     )}
                   </td>
 
-                  {/* AUTOMATED REMINDERS (6 M / 3 M / 2 M / 1.5 M / 1 M) */}
-                  <td className="w-[1%] px-3 py-4 align-middle">
+                  {/* AUTOMATED REMINDERS (Single-Line 5-Step Strip) */}
+                  <td className="w-[1%] px-3 py-3.5 align-middle whitespace-nowrap">
                     {visibleMilestones.length > 0 ? (
-                      <div className="flex flex-col gap-1.5">
+                      <div
+                        className="inline-flex items-center gap-1"
+                        role="group"
+                        aria-label={t.table.colReminders}
+                      >
                         {visibleMilestones.map((milestone) => {
                           const state = getMilestoneState(project, milestone);
                           const record = project.reminders[milestone];
@@ -266,82 +261,82 @@ export function ProjectTable({
                             project.expirationDate,
                             milestone
                           );
-                          const isUpcoming =
-                            state === 'upcoming' || state === 'not_applicable';
+                          const fullLabel = t.milestoneFullLabels[milestone];
+                          const compactLabel = t.milestoneCompactLabels[milestone];
+
+                          if (state === 'sent') {
+                            const tooltip = record.sentAt
+                              ? `${fullLabel} · ${t.table.sentTooltipWithDate(
+                                  formatShortTimestamp(record.sentAt, language)
+                                )}`
+                              : `${fullLabel} · ${t.table.sentTooltipNoDate}`;
+
+                            return (
+                              <button
+                                key={milestone}
+                                type="button"
+                                onClick={() => onOpenReminder(project, milestone)}
+                                title={tooltip}
+                                aria-label={`${fullLabel}: ${t.table.sent}`}
+                                className="inline-flex h-7 items-center justify-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 text-xs font-semibold text-emerald-700 tabular-nums-mono transition-colors hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-600 whitespace-nowrap"
+                              >
+                                <Check
+                                  className="h-3 w-3 shrink-0 stroke-[2.5]"
+                                  aria-hidden="true"
+                                />
+                                <span>{compactLabel}</span>
+                              </button>
+                            );
+                          }
+
+                          if (state === 'due') {
+                            const isUrgent =
+                              milestone === '1m' ||
+                              milestone === '1_5m' ||
+                              (daysRemaining !== null && daysRemaining <= 30);
+
+                            return (
+                              <button
+                                key={milestone}
+                                type="button"
+                                onClick={() => onOpenReminder(project, milestone)}
+                                title={t.table.dueTooltip(fullLabel)}
+                                aria-label={`${fullLabel}: ${t.table.remindToSend}`}
+                                className={`inline-flex h-7 items-center justify-center gap-1 rounded-md border px-2 text-xs font-semibold tabular-nums-mono transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-600 whitespace-nowrap ${
+                                  isUrgent
+                                    ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100'
+                                    : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                                }`}
+                              >
+                                <Mail
+                                  className="h-3 w-3 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <span>{compactLabel}</span>
+                              </button>
+                            );
+                          }
+
+                          const upcomingTooltip = targetDate
+                            ? `${fullLabel} · ${t.table.upcomingTooltipWithDate(
+                                formatDisplayDate(
+                                  formatLocalIsoDate(targetDate),
+                                  language
+                                )
+                              )}`
+                            : `${fullLabel} · ${t.table.upcomingTooltipNoDate}`;
 
                           return (
-                            <div
+                            <button
                               key={milestone}
-                              className="flex items-center gap-2 whitespace-nowrap"
+                              type="button"
+                              onClick={() => onOpenReminder(project, milestone)}
+                              title={upcomingTooltip}
+                              aria-label={`${fullLabel}: ${t.table.upcoming}`}
+                              className="inline-flex h-7 items-center justify-center rounded-md border border-slate-200 bg-slate-50/60 px-2 text-xs font-medium text-slate-400 tabular-nums-mono transition-colors hover:border-indigo-300 hover:bg-indigo-50/70 hover:text-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-600 whitespace-nowrap"
                             >
-                              <span
-                                className={`${
-                                  language === 'zh-TW' ? 'w-[52px]' : 'w-[38px]'
-                                } text-xs font-semibold ${
-                                  isUpcoming
-                                    ? 'text-slate-400'
-                                    : MILESTONE_LABEL_STYLE[milestone]
-                                }`}
-                                title={t.milestoneFullLabels[milestone]}
-                              >
-                                {t.milestoneShortLabels[milestone]}
-                              </span>
-
-                              {state === 'sent' ? (
-                                <button
-                                  type="button"
-                                  onClick={() => onOpenReminder(project, milestone)}
-                                  title={
-                                    record.sentAt
-                                      ? t.table.sentTooltipWithDate(
-                                          formatShortTimestamp(record.sentAt, language)
-                                        )
-                                      : t.table.sentTooltipNoDate
-                                  }
-                                  className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 whitespace-nowrap"
-                                >
-                                  <CheckCircle2
-                                    className="h-3.5 w-3.5"
-                                    aria-hidden="true"
-                                  />
-                                  <span>{t.table.sent}</span>
-                                </button>
-                              ) : state === 'due' ? (
-                                <button
-                                  type="button"
-                                  onClick={() => onOpenReminder(project, milestone)}
-                                  className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
-                                    milestone === '1m' ||
-                                    milestone === '1_5m' ||
-                                    (daysRemaining !== null && daysRemaining <= 30)
-                                      ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
-                                      : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
-                                  }`}
-                                >
-                                  <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                                  <span>{t.table.remindToSend}</span>
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => onOpenReminder(project, milestone)}
-                                  title={
-                                    targetDate
-                                      ? t.table.upcomingTooltipWithDate(
-                                          formatDisplayDate(
-                                            formatLocalIsoDate(targetDate),
-                                            language
-                                          )
-                                        )
-                                      : t.table.upcomingTooltipNoDate
-                                  }
-                                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50/80 px-2.5 py-1 text-xs font-medium text-slate-500 transition-colors hover:border-indigo-200 hover:bg-indigo-50/70 hover:text-indigo-700 whitespace-nowrap"
-                                >
-                                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                                  <span>{t.table.upcoming}</span>
-                                </button>
-                              )}
-                            </div>
+                              <span>{compactLabel}</span>
+                            </button>
                           );
                         })}
                       </div>
@@ -364,7 +359,7 @@ export function ProjectTable({
                   </td>
 
                   {/* ACTIONS (EDIT) */}
-                  <td className="w-[1%] py-4 pr-5 pl-2.5 text-right align-middle whitespace-nowrap">
+                  <td className="w-[1%] py-3.5 pr-5 pl-2.5 text-right align-middle whitespace-nowrap">
                     <button
                       type="button"
                       onClick={() => onEditProject(project)}
@@ -381,6 +376,25 @@ export function ProjectTable({
             })}
           </tbody>
         </table>
+      </div>
+
+      {/* Quiet Reminder Strip Legend */}
+      <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 border-t border-slate-100 bg-slate-50/50 px-5 py-2 text-[11px] text-slate-500">
+        <span className="inline-flex items-center gap-1 text-emerald-700">
+          <Check className="h-3 w-3 stroke-[2.5]" aria-hidden="true" />
+          {t.table.legendSent}
+        </span>
+        <span aria-hidden="true" className="text-slate-300">
+          ·
+        </span>
+        <span className="inline-flex items-center gap-1 text-amber-800">
+          <Mail className="h-3 w-3" aria-hidden="true" />
+          {t.table.legendDue}
+        </span>
+        <span aria-hidden="true" className="text-slate-300">
+          ·
+        </span>
+        <span className="text-slate-400">{t.table.legendUpcoming}</span>
       </div>
     </div>
   );

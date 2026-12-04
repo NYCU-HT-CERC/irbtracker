@@ -21,6 +21,7 @@ export interface Translations {
   roleLabels: Record<PIRole, string>;
   roleShortLabels: Record<PIRole, string>;
   milestoneShortLabels: Record<ReminderMilestone, string>;
+  milestoneCompactLabels: Record<ReminderMilestone, string>;
   milestoneFullLabels: Record<ReminderMilestone, string>;
 
   // Auth Portal
@@ -125,8 +126,12 @@ export interface Translations {
     upcoming: string;
     sentTooltipWithDate: (date: string) => string;
     sentTooltipNoDate: string;
+    dueTooltip: (milestoneLabel: string) => string;
     upcomingTooltipWithDate: (date: string) => string;
     upcomingTooltipNoDate: string;
+    legendSent: string;
+    legendDue: string;
+    legendUpcoming: string;
     noReminderDueYet: string;
     send6MEarly: string;
     editProjectTitle: string;
@@ -386,6 +391,13 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       '1_5m': '1.5 M',
       '1m': '1 M',
     },
+    milestoneCompactLabels: {
+      '6m': '6M',
+      '3m': '3M',
+      '2m': '2M',
+      '1_5m': '1.5M',
+      '1m': '1M',
+    },
     milestoneFullLabels: {
       '6m': '6 Month',
       '3m': '3 Month',
@@ -500,8 +512,12 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       upcoming: 'Upcoming',
       sentTooltipWithDate: (date) => `Sent on ${date} — click to view or resend`,
       sentTooltipNoDate: 'Sent — click to view or resend',
+      dueTooltip: (m) => `${m} due — click to send reminder`,
       upcomingTooltipWithDate: (date) => `Due on ${date} — click to send early`,
       upcomingTooltipNoDate: 'Not due yet — click to send early',
+      legendSent: 'Sent',
+      legendDue: 'Due — click to send',
+      legendUpcoming: 'Upcoming (click to send early)',
       noReminderDueYet: 'No reminder due yet',
       send6MEarly: 'Send 6 M early',
       editProjectTitle: 'Edit project',
@@ -798,6 +814,13 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       '1_5m': '1.5 個月',
       '1m': '1 個月',
     },
+    milestoneCompactLabels: {
+      '6m': '6月',
+      '3m': '3月',
+      '2m': '2月',
+      '1_5m': '1.5月',
+      '1m': '1月',
+    },
     milestoneFullLabels: {
       '6m': '6 個月前',
       '3m': '3 個月前',
@@ -909,8 +932,12 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       upcoming: '尚未到期',
       sentTooltipWithDate: (date) => `已於 ${date} 寄出 — 點擊檢視或重寄`,
       sentTooltipNoDate: '已寄出 — 點擊檢視或重寄',
+      dueTooltip: (m) => `${m} 待寄送 — 點擊寄送續審提醒`,
       upcomingTooltipWithDate: (date) => `預計提醒日：${date} — 點擊可提前寄信`,
       upcomingTooltipNoDate: '尚未到提醒時間 — 點擊可提前寄信',
+      legendSent: '已寄出',
+      legendDue: '待寄送（點擊寄信）',
+      legendUpcoming: '尚未到期（可點擊提前寄信）',
       noReminderDueYet: '尚未到提醒時間',
       send6MEarly: '提前寄送 6 個月提醒',
       editProjectTitle: '編輯計畫',
