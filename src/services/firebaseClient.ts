@@ -1,10 +1,16 @@
-import { initializeApp } from 'firebase/app';
+import { FirebaseApp, getApps, initializeApp } from 'firebase/app';
 import {
+  createUserWithEmailAndPassword,
   getAuth,
   GoogleAuthProvider,
+  inMemoryPersistence,
   onAuthStateChanged,
+  sendPasswordResetEmail,
+  setPersistence,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updateProfile,
   User,
 } from 'firebase/auth';
 import {
@@ -13,7 +19,9 @@ import {
   doc,
   getDoc,
   getDocFromServer,
+  getDocs,
   getFirestore,
+  limit,
   onSnapshot,
   query,
   serverTimestamp,
@@ -25,6 +33,7 @@ import {
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import {
+  AdminCreatedAccountRecord,
   IRBProject,
   PIConsentProfile,
   ReminderMilestone,
@@ -40,11 +49,70 @@ export const WORKSPACE_SCOPES = [
   'https://www.googleapis.com/auth/drive.file',
 ];
 
+export const SYNTHETIC_USERNAME_DOMAIN = 'users.irb-tracker.local';
+export const BOOTSTRAP_ADMIN_EMAIL = 'chen.winkhaing@gmail.com';
+const SECONDARY_PROVISIONER_APP_NAME = 'admin-user-provisioner';
 const SAFE_DOC_ID_PATTERN = /^[a-zA-Z0-9_-]{1,128}$/;
+const USERNAME_PATTERN = /^[a-z0-9._-]{3,40}$/;
+const BASIC_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const firebaseApp = initializeApp(firebaseConfig);
 export const piAuth = getAuth(firebaseApp);
 export const db = getFirestore(firebaseApp, firebaseConfig.firestoreDatabaseId);
+
+function getSecondaryProvisioningApp(): FirebaseApp {
+  const existing = getApps().find((a) => a.name === SECONDARY_PROVISIONER_APP_NAME);
+  if (existing) return existing;
+  return initializeApp(firebaseConfig, SECONDARY_PROVISIONER_APP_NAME);
+}
+
+export function isSyntheticAuthEmail(email: string | null | undefined): boolean {
+  return Boolean(
+    email && email.trim().toLowerCase().endsWith(`@${SYNTHETIC_USERNAME_DOMAIN}`)
+  );
+}
+
+export function formatDisplayIdentifier(
+  authEmail: string | null | undefined,
+  uid?: string
+): string {
+  const trimmed = (authEmail ?? '').trim();
+  if (isSyntheticAuthEmail(trimmed)) {
+    return trimmed.slice(0, trimmed.indexOf('@'));
+  }
+  return trimmed || extractDisplayUsername(authEmail, uid);
+}
+
+export function resolveAuthEmailFromIdentifier(rawIdentifier: string): {
+  authEmail: string;
+  displayUsername: string;
+  isRealEmail: boolean;
+} {
+  const cleaned = rawIdentifier.trim().toLowerCase();
+  if (!cleaned) {
+    throw new Error('Please enter a username or email address.');
+  }
+  if (cleaned.includes('@')) {
+    if (!BASIC_EMAIL_PATTERN.test(cleaned) || cleaned.length > 254) {
+      throw new Error('Please enter a valid email address.');
+    }
+    return {
+      authEmail: cleaned,
+      displayUsername: cleaned.slice(0, 80),
+      isRealEmail: !isSyntheticAuthEmail(cleaned),
+    };
+  }
+  if (!USERNAME_PATTERN.test(cleaned)) {
+    throw new Error(
+      'Username must be 3–40 characters using letters, numbers, dots (.), underscores (_), or hyphens (-).'
+    );
+  }
+  return {
+    authEmail: `${cleaned}@${SYNTHETIC_USERNAME_DOMAIN}`,
+    displayUsername: cleaned,
+    isRealEmail: false,
+  };
+}
 
 // In-memory OAuth access token cache only (never persisted to localStorage/sessionStorage)
 let cachedWorkspaceAccessToken: string | null = null;
@@ -146,10 +214,11 @@ export function extractDisplayUsername(
   authEmail: string | null | undefined,
   uid?: string
 ): string {
-  const raw = (authEmail ?? '')
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9._@-]/g, '');
+  const trimmed = (authEmail ?? '').trim().toLowerCase();
+  const base = isSyntheticAuthEmail(trimmed)
+    ? trimmed.slice(0, trimmed.indexOf('@'))
+    : trimmed;
+  const raw = base.replace(/[^a-z0-9._@-]/g, '');
   if (raw.length >= 3) {
     return raw.slice(0, 80);
   }
@@ -157,7 +226,7 @@ export function extractDisplayUsername(
   return `pi-${suffix}`;
 }
 
-export function mapAuthError(err: unknown): { message: string } {
+export function mapAuthError(err: unknown): { message: string; code?: string } {
   const code =
     typeof err === 'object' && err !== null && 'code' in err
       ? String((err as { code: unknown }).code)
@@ -166,18 +235,50 @@ export function mapAuthError(err: unknown): { message: string } {
   switch (code) {
     case 'auth/popup-closed-by-user':
       return {
+        code,
         message: 'Google sign-in was cancelled before completing.',
       };
     case 'auth/popup-blocked':
       return {
+        code,
         message: 'Pop-up was blocked by your browser. Please allow pop-ups and try again.',
+      };
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return {
+        code,
+        message: 'Incorrect username/email or password. Please check and try again.',
+      };
+    case 'auth/email-already-in-use':
+      return {
+        code,
+        message: 'That username or email is already registered. Please sign in or choose another.',
+      };
+    case 'auth/weak-password':
+      return {
+        code,
+        message: 'Password is too weak. Please use at least 8 characters.',
+      };
+    case 'auth/invalid-email':
+      return {
+        code,
+        message: 'Please enter a valid username (letters, numbers, . _ -) or email address.',
+      };
+    case 'auth/operation-not-allowed':
+      return {
+        code,
+        message:
+          'Username/Password sign-in is not enabled yet in Firebase Console. Enable Email/Password under Authentication → Sign-in method.',
       };
     case 'auth/too-many-requests':
       return {
+        code,
         message: 'Too many sign-in attempts. Please wait a moment and try again.',
       };
     default:
       return {
+        code,
         message:
           err instanceof Error
             ? err.message
@@ -186,7 +287,7 @@ export function mapAuthError(err: unknown): { message: string } {
   }
 }
 
-// --- PI Authentication (Standard Google Sign-In — Works for ALL PIs without OAuth verification blocks) ---
+// --- PI Authentication (Google Sign-In + Username/Password) ---
 export function subscribePIAuth(callback: (user: User | null) => void) {
   return onAuthStateChanged(piAuth, (user) => {
     if (!user) {
@@ -203,6 +304,51 @@ export async function loginPIWithGoogleAccount(): Promise<User> {
   return credentialResult.user;
 }
 
+export async function loginPIWithPassword(
+  identifier: string,
+  password: string
+): Promise<User> {
+  const { authEmail } = resolveAuthEmailFromIdentifier(identifier);
+  if (!password) {
+    throw new Error('Please enter your password.');
+  }
+  const credentialResult = await signInWithEmailAndPassword(
+    piAuth,
+    authEmail,
+    password
+  );
+  return credentialResult.user;
+}
+
+export async function registerPIWithPassword(
+  identifier: string,
+  password: string
+): Promise<User> {
+  const { authEmail } = resolveAuthEmailFromIdentifier(identifier);
+  if (password.length < 8) {
+    throw new Error('Password must be at least 8 characters long.');
+  }
+  if (password.length > 128) {
+    throw new Error('Password must be 128 characters or fewer.');
+  }
+  const credentialResult = await createUserWithEmailAndPassword(
+    piAuth,
+    authEmail,
+    password
+  );
+  return credentialResult.user;
+}
+
+export async function requestPIPasswordReset(identifier: string): Promise<void> {
+  const { authEmail, isRealEmail } = resolveAuthEmailFromIdentifier(identifier);
+  if (!isRealEmail) {
+    throw new Error(
+      'Username-only accounts do not have an automatic reset email. Please ask your administrator to reset your password.'
+    );
+  }
+  await sendPasswordResetEmail(piAuth, authEmail);
+}
+
 /**
  * Optional Google Drive backup authorization (only invoked if the PI explicitly connects Google Drive backup).
  */
@@ -210,7 +356,10 @@ export async function refreshWorkspaceAccessToken(): Promise<{
   user: User;
   accessToken: string;
 }> {
-  const currentEmail = piAuth.currentUser?.email ?? null;
+  const currentEmail =
+    piAuth.currentUser?.email && !isSyntheticAuthEmail(piAuth.currentUser.email)
+      ? piAuth.currentUser.email
+      : null;
   const provider = new GoogleAuthProvider();
   WORKSPACE_SCOPES.forEach((scope) => provider.addScope(scope));
   if (currentEmail) {
@@ -231,6 +380,155 @@ export async function refreshWorkspaceAccessToken(): Promise<{
 export async function logoutPIAccount(): Promise<void> {
   clearWorkspaceAccessToken();
   await signOut(piAuth);
+}
+
+// --- Admin Role Check & Isolated PI Account Provisioning ---
+export async function checkIsAdminUser(user: User | null): Promise<boolean> {
+  if (!user) return false;
+  if (
+    user.email &&
+    user.email.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL &&
+    user.emailVerified
+  ) {
+    return true;
+  }
+  try {
+    const snap = await getDoc(doc(db, 'admins', user.uid));
+    return snap.exists();
+  } catch {
+    return false;
+  }
+}
+
+export async function adminProvisionPIAccount(
+  adminUid: string,
+  input: {
+    identifier: string;
+    password: string;
+    piName: string;
+    piEmail: string;
+    institution: string;
+  }
+): Promise<AdminCreatedAccountRecord> {
+  const { authEmail, displayUsername, isRealEmail } = resolveAuthEmailFromIdentifier(
+    input.identifier
+  );
+  const trimmedName = input.piName.trim();
+  const trimmedPiEmail = input.piEmail.trim() || (isRealEmail ? authEmail : '');
+  const trimmedInstitution = input.institution.trim();
+
+  if (!trimmedName) {
+    throw new Error('Please enter the Principal Investigator full name.');
+  }
+  if (input.password.length < 8) {
+    throw new Error('Temporary password must be at least 8 characters long.');
+  }
+  if (input.password.length > 128) {
+    throw new Error('Temporary password must be 128 characters or fewer.');
+  }
+  if (trimmedPiEmail && !BASIC_EMAIL_PATTERN.test(trimmedPiEmail)) {
+    throw new Error('Please enter a valid contact email address.');
+  }
+
+  // Provision via an isolated in-memory secondary Firebase Auth instance so the admin stays signed in
+  const secondaryApp = getSecondaryProvisioningApp();
+  const secondaryAuth = getAuth(secondaryApp);
+  await setPersistence(secondaryAuth, inMemoryPersistence);
+
+  let createdUid = '';
+  try {
+    const cred = await createUserWithEmailAndPassword(
+      secondaryAuth,
+      authEmail,
+      input.password
+    );
+    createdUid = cred.user.uid;
+    try {
+      await updateProfile(cred.user, { displayName: trimmedName.slice(0, 160) });
+    } catch {
+      // Non-fatal: PI can still confirm their display name on first sign-in
+    }
+  } finally {
+    await signOut(secondaryAuth).catch(() => undefined);
+  }
+
+  const safeAccountId = makeSafeDocId(createdUid);
+  const path = `adminCreatedAccounts/${safeAccountId}`;
+  const nowIso = new Date().toISOString();
+
+  try {
+    await setDoc(doc(db, 'adminCreatedAccounts', safeAccountId), {
+      uid: safeAccountId,
+      username: displayUsername.slice(0, 80),
+      authEmail: authEmail.slice(0, 254),
+      piName: trimmedName.slice(0, 160),
+      piEmail: trimmedPiEmail.slice(0, 254),
+      institution: trimmedInstitution.slice(0, 200),
+      createdBy: adminUid,
+      createdAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+
+  return {
+    uid: safeAccountId,
+    username: displayUsername.slice(0, 80),
+    authEmail: authEmail.slice(0, 254),
+    piName: trimmedName.slice(0, 160),
+    piEmail: trimmedPiEmail.slice(0, 254),
+    institution: trimmedInstitution.slice(0, 200),
+    createdBy: adminUid,
+    createdAt: nowIso,
+  };
+}
+
+export async function fetchAdminCreatedAccounts(
+  adminUid: string
+): Promise<AdminCreatedAccountRecord[]> {
+  const path = 'adminCreatedAccounts';
+  try {
+    const q = query(
+      collection(db, 'adminCreatedAccounts'),
+      where('createdBy', '==', adminUid),
+      limit(200)
+    );
+    const snapshot = await getDocs(q);
+    const items: AdminCreatedAccountRecord[] = snapshot.docs.map((docSnap) => {
+      const data = docSnap.data();
+      const createdAt =
+        data.createdAt instanceof Timestamp
+          ? data.createdAt.toDate().toISOString()
+          : typeof data.createdAt === 'string'
+          ? data.createdAt
+          : '';
+      return {
+        uid: typeof data.uid === 'string' ? data.uid : docSnap.id,
+        username: typeof data.username === 'string' ? data.username : '',
+        authEmail: typeof data.authEmail === 'string' ? data.authEmail : '',
+        piName: typeof data.piName === 'string' ? data.piName : '',
+        piEmail: typeof data.piEmail === 'string' ? data.piEmail : '',
+        institution: typeof data.institution === 'string' ? data.institution : '',
+        createdBy: typeof data.createdBy === 'string' ? data.createdBy : adminUid,
+        createdAt,
+      };
+    });
+    return items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function deleteAdminCreatedAccountRecord(
+  accountUid: string
+): Promise<void> {
+  const docId = makeSafeDocId(accountUid);
+  const path = `adminCreatedAccounts/${docId}`;
+  try {
+    await deleteDoc(doc(db, 'adminCreatedAccounts', docId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
 }
 
 // --- Firestore PI Profile CRUD ---

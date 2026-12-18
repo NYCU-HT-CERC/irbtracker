@@ -61,3 +61,14 @@ export interface PIConsentProfile {
   consentedAt: string;
   consentVersion: string;
 }
+
+export interface AdminCreatedAccountRecord {
+  uid: string;
+  username: string;
+  authEmail: string;
+  piName: string;
+  piEmail: string;
+  institution: string;
+  createdBy: string;
+  createdAt: string;
+}

@@ -9,6 +9,7 @@ import {
   Search,
   ShieldCheck,
   UserPlus,
+  Users,
   X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
@@ -35,9 +36,11 @@ import {
   batchCreatePIProjects,
   batchMergePIProjects,
   batchReplaceAllPIProjects,
+  checkIsAdminUser,
   createPIProjectDoc,
   deletePIProjectDoc,
   fetchPIProfileDoc,
+  isSyntheticAuthEmail,
   logoutPIAccount,
   refreshWorkspaceAccessToken,
   subscribePIAuth,
@@ -54,6 +57,7 @@ import { ReminderEmailModal } from './components/ReminderEmailModal';
 import { SyncBackupModal } from './components/SyncBackupModal';
 import { PIConsentView } from './components/PIConsentView';
 import { PIAuthPortal } from './components/PIAuthPortal';
+import { AdminUserModal } from './components/AdminUserModal';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { useLanguage } from './i18n/LanguageContext';
 
@@ -95,6 +99,8 @@ export default function App() {
     milestone: ReminderMilestone;
   } | null>(null);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [adminModalOpen, setAdminModalOpen] = useState(false);
 
   // Unified Google Workspace access token state (populated automatically on PI Google Sign-In)
   const [hasWorkspaceToken, setHasWorkspaceToken] = useState(false);
@@ -130,6 +136,8 @@ export default function App() {
         setReminderTarget(null);
         setSyncModalOpen(false);
         setConsentModalOpen(false);
+        setAdminModalOpen(false);
+        setIsAdmin(false);
       }
     });
     return () => unsubscribe();
@@ -160,6 +168,25 @@ export default function App() {
         }
       });
 
+    return () => {
+      cancelled = true;
+    };
+  }, [piUser]);
+
+  // 2b. Check verified Admin privileges (for optional PI account provisioning panel)
+  useEffect(() => {
+    if (!piUser) {
+      setIsAdmin(false);
+      return;
+    }
+    let cancelled = false;
+    checkIsAdminUser(piUser)
+      .then((flag) => {
+        if (!cancelled) setIsAdmin(flag);
+      })
+      .catch(() => {
+        if (!cancelled) setIsAdmin(false);
+      });
     return () => {
       cancelled = true;
     };
@@ -537,6 +564,17 @@ export default function App() {
           <div className="flex flex-wrap items-center gap-2.5">
             <LanguageSwitcher />
 
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setAdminModalOpen(true)}
+                className="inline-flex items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50/70 px-3.5 py-2 text-sm font-medium text-indigo-700 transition-colors hover:bg-indigo-100/70 whitespace-nowrap"
+              >
+                <Users className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+                <span>{t.header.adminUsers}</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setSyncModalOpen(true)}
@@ -837,6 +875,14 @@ export default function App() {
         onNotify={pushToast}
       />
 
+      {/* Admin PI Account Provisioning Modal */}
+      <AdminUserModal
+        isOpen={adminModalOpen && isAdmin}
+        adminUid={piUser.uid}
+        onClose={() => setAdminModalOpen(false)}
+        onNotify={pushToast}
+      />
+
       {/* Google Drive Sync & CSV Backup Modal */}
       <SyncBackupModal
         isOpen={syncModalOpen}
@@ -844,7 +890,11 @@ export default function App() {
         piProfile={piProfile}
         isGoogleConnected={isGoogleConnected}
         googleUserName={piUser.displayName ?? piProfile.piName}
-        googleEmail={piUser.email ?? piProfile.piEmail ?? null}
+        googleEmail={
+          piUser.email && !isSyntheticAuthEmail(piUser.email)
+            ? piUser.email
+            : piProfile.piEmail || null
+        }
         isSigningIn={isRefreshingWorkspace}
         onGoogleSignIn={handleRefreshWorkspaceAccess}
         onReplaceProjects={(nextProjects) => void handleReplaceProjects(nextProjects)}

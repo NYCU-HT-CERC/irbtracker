@@ -163,6 +163,91 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Explicit administrator membership record managed outside client write paths.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the administrator."
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 254,
+          "description": "Administrator email address."
+        }
+      },
+      "required": ["uid"]
+    },
+    "AdminCreatedAccount": {
+      "title": "AdminCreatedAccount",
+      "description": "Admin-only directory entry recording a PI account provisioned by an administrator (never stores passwords).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the newly provisioned PI account."
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9._@\\-]+$",
+          "description": "Login username or email assigned to the PI."
+        },
+        "authEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Firebase Auth email identifier mapped to the account."
+        },
+        "piName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Full display name of the Principal Investigator."
+        },
+        "piEmail": {
+          "type": "string",
+          "maxLength": 254,
+          "description": "Optional institutional email for reminder CC."
+        },
+        "institution": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Department or research group."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the administrator who created the account."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account creation."
+        }
+      },
+      "required": [
+        "uid",
+        "username",
+        "authEmail",
+        "piName",
+        "piEmail",
+        "institution",
+        "createdBy",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -177,6 +262,18 @@
         "$ref": "#/entities/IRBProject"
       },
       "description": "Private IRB projects subcollection strictly isolated per PI."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminRole"
+      },
+      "description": "Read-only admin membership documents (no client writes allowed)."
+    },
+    "/adminCreatedAccounts/{accountId}": {
+      "schema": {
+        "$ref": "#/entities/AdminCreatedAccount"
+      },
+      "description": "Admin-only directory of PI accounts provisioned by an administrator."
     }
   }
 }

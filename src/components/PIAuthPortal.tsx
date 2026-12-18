@@ -4,13 +4,17 @@ import {
   ArrowRight,
   CheckCircle2,
   ClipboardCheck,
+  Eye,
+  EyeOff,
   FileSpreadsheet,
   HardDrive,
+  KeyRound,
   Loader2,
   Lock,
   Mail,
   ShieldCheck,
   UserCheck,
+  UserPlus,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { PIConsentProfile } from '../types/irb';
@@ -18,16 +22,21 @@ import { CURRENT_CONSENT_VERSION } from '../utils/irbHelpers';
 import {
   createPIProfileDoc,
   extractDisplayUsername,
+  formatDisplayIdentifier,
+  isSyntheticAuthEmail,
   loginPIWithGoogleAccount,
+  loginPIWithPassword,
   logoutPIAccount,
   mapAuthError,
+  registerPIWithPassword,
+  requestPIPasswordReset,
 } from '../services/firebaseClient';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { useLanguage } from '../i18n/LanguageContext';
 
 interface PIAuthPortalProps {
-  /** When a PI signed in with Google for the first time and needs to complete registration & consent */
+  /** When a PI signed in for the first time and needs to complete registration & consent */
   pendingProfileUser: User | null;
   onAuthenticated: (
     user: User,
@@ -43,6 +52,16 @@ export function PIAuthPortal({
   onLoginSuccess,
 }: PIAuthPortalProps) {
   const { t } = useLanguage();
+
+  // Username/Password Sign In & Self-Registration state
+  const [authMode, setAuthMode] = useState<'signin' | 'register'>('signin');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [passwordLoading, setPasswordLoading] = useState(false);
+  const [resetLoading, setResetLoading] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   // First-time PI registration & consent fields
   const [piName, setPiName] = useState('');
@@ -60,15 +79,22 @@ export function PIAuthPortal({
   useEffect(() => {
     if (pendingProfileUser) {
       setPiName(pendingProfileUser.displayName ?? '');
-      setPiEmail(pendingProfileUser.email ?? '');
+      setPiEmail(
+        pendingProfileUser.email && !isSyntheticAuthEmail(pendingProfileUser.email)
+          ? pendingProfileUser.email
+          : ''
+      );
       setError(null);
+      setNotice(null);
     }
   }, [pendingProfileUser]);
 
   const allConsentsChecked = agreeMetadata && agreeReminders && agreeStorage;
+  const anyAuthBusy = googleLoading || passwordLoading || resetLoading;
 
   const handleGoogleContinue = async () => {
     setError(null);
+    setNotice(null);
     setGoogleLoading(true);
     try {
       await loginPIWithGoogleAccount();
@@ -78,6 +104,60 @@ export function PIAuthPortal({
       setError(mapped.message);
     } finally {
       setGoogleLoading(false);
+    }
+  };
+
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+
+    if (!password) {
+      setError(t.portal.errPasswordRequired);
+      return;
+    }
+
+    if (authMode === 'register') {
+      if (password.length < 8) {
+        setError(t.portal.errPasswordTooShort);
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError(t.portal.errPasswordMismatch);
+        return;
+      }
+    }
+
+    setPasswordLoading(true);
+    try {
+      if (authMode === 'signin') {
+        await loginPIWithPassword(identifier, password);
+      } else {
+        await registerPIWithPassword(identifier, password);
+      }
+      setPassword('');
+      setConfirmPassword('');
+      onLoginSuccess();
+    } catch (err) {
+      const mapped = mapAuthError(err);
+      setError(mapped.message);
+    } finally {
+      setPasswordLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    setError(null);
+    setNotice(null);
+    setResetLoading(true);
+    try {
+      await requestPIPasswordReset(identifier);
+      setNotice(t.portal.resetSentSuccess);
+    } catch (err) {
+      const mapped = mapAuthError(err);
+      setError(mapped.message);
+    } finally {
+      setResetLoading(false);
     }
   };
 
@@ -129,6 +209,12 @@ export function PIAuthPortal({
     }
   };
 
+  const pendingAccountDisplay = pendingProfileUser
+    ? formatDisplayIdentifier(pendingProfileUser.email, pendingProfileUser.uid) ||
+      pendingProfileUser.displayName ||
+      pendingProfileUser.uid
+    : '';
+
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center bg-[#F8FAFC] px-4 py-10">
       {/* Top-right Language Switcher */}
@@ -160,9 +246,19 @@ export function PIAuthPortal({
             </div>
           )}
 
+          {notice && (
+            <div
+              role="status"
+              className="mb-5 flex items-start gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+            >
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+              <p>{notice}</p>
+            </div>
+          )}
+
           {!pendingProfileUser ? (
-            /* STEP 1: VISUAL WORKFLOW INFOGRAPHIC + GOOGLE SIGN-IN */
-            <div className="space-y-6">
+            /* STEP 1: VISUAL WORKFLOW INFOGRAPHIC + GOOGLE & USERNAME/PASSWORD AUTH */
+            <div className="space-y-5">
               {/* 3-Step Visual Infographic */}
               <div
                 aria-label="How it works"
@@ -242,10 +338,11 @@ export function PIAuthPortal({
                 </div>
               </div>
 
-              <div className="space-y-2.5">
+              {/* Primary Option: Google Sign-In */}
+              <div>
                 <GoogleSignInButton
                   onClick={handleGoogleContinue}
-                  disabled={googleLoading}
+                  disabled={anyAuthBusy}
                   label={
                     googleLoading
                       ? t.portal.openingGoogle
@@ -254,6 +351,189 @@ export function PIAuthPortal({
                   className="w-full"
                 />
               </div>
+
+              {/* Hairline Divider */}
+              <div className="relative flex items-center py-0.5">
+                <div className="flex-1 border-t border-slate-200" />
+                <span className="px-3 text-xs font-medium text-slate-400">
+                  {t.portal.dividerOrPassword}
+                </span>
+                <div className="flex-1 border-t border-slate-200" />
+              </div>
+
+              {/* Secondary Option: Username / Email + Password (Sign In / Self-Register) */}
+              <div className="space-y-4">
+                <div
+                  className="grid grid-cols-2 rounded-lg bg-slate-100 p-1"
+                  role="tablist"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={authMode === 'signin'}
+                    onClick={() => {
+                      setAuthMode('signin');
+                      setError(null);
+                      setNotice(null);
+                    }}
+                    className={`rounded-md py-1.5 text-xs font-semibold transition-colors ${
+                      authMode === 'signin'
+                        ? 'bg-white text-slate-900 shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {t.portal.tabSignIn}
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={authMode === 'register'}
+                    onClick={() => {
+                      setAuthMode('register');
+                      setError(null);
+                      setNotice(null);
+                    }}
+                    className={`rounded-md py-1.5 text-xs font-semibold transition-colors ${
+                      authMode === 'register'
+                        ? 'bg-white text-slate-900 shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {t.portal.tabRegister}
+                  </button>
+                </div>
+
+                <form onSubmit={handlePasswordSubmit} className="space-y-3.5">
+                  <div>
+                    <label
+                      htmlFor="auth-identifier"
+                      className="block text-xs font-semibold text-slate-700"
+                    >
+                      {t.portal.identifierLabel}
+                    </label>
+                    <input
+                      id="auth-identifier"
+                      type="text"
+                      value={identifier}
+                      onChange={(e) => setIdentifier(e.target.value)}
+                      placeholder={t.portal.identifierPlaceholder}
+                      autoComplete="username"
+                      required
+                      className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                    />
+                    {authMode === 'register' && (
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        {t.portal.identifierHint}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="auth-password"
+                        className="block text-xs font-semibold text-slate-700"
+                      >
+                        {t.portal.passwordLabel}
+                      </label>
+                      {authMode === 'signin' && (
+                        <button
+                          type="button"
+                          onClick={() => void handleForgotPassword()}
+                          disabled={anyAuthBusy}
+                          className="text-xs font-medium text-indigo-600 transition-colors hover:text-indigo-700 hover:underline disabled:opacity-50"
+                        >
+                          {t.portal.forgotPassword}
+                        </button>
+                      )}
+                    </div>
+                    <div className="relative mt-1.5">
+                      <input
+                        id="auth-password"
+                        type={showPassword ? 'text' : 'password'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder={
+                          authMode === 'register'
+                            ? t.portal.newPasswordPlaceholder
+                            : t.portal.passwordPlaceholder
+                        }
+                        autoComplete={
+                          authMode === 'register'
+                            ? 'new-password'
+                            : 'current-password'
+                        }
+                        required
+                        minLength={authMode === 'register' ? 8 : 1}
+                        className="w-full rounded-lg border border-slate-300 bg-white py-2 pr-10 pl-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        aria-label={
+                          showPassword
+                            ? t.portal.hidePasswordAria
+                            : t.portal.showPasswordAria
+                        }
+                        className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-600"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  {authMode === 'register' && (
+                    <div>
+                      <label
+                        htmlFor="auth-confirm-password"
+                        className="block text-xs font-semibold text-slate-700"
+                      >
+                        {t.portal.confirmPasswordLabel}
+                      </label>
+                      <input
+                        id="auth-confirm-password"
+                        type={showPassword ? 'text' : 'password'}
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder={t.portal.confirmPasswordPlaceholder}
+                        autoComplete="new-password"
+                        required
+                        minLength={8}
+                        className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                      />
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={anyAuthBusy}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+                  >
+                    {passwordLoading ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        {authMode === 'signin'
+                          ? t.portal.signingIn
+                          : t.portal.registering}
+                      </>
+                    ) : authMode === 'signin' ? (
+                      <>
+                        <KeyRound className="h-4 w-4" aria-hidden="true" />
+                        {t.portal.signInWithPasswordBtn}
+                      </>
+                    ) : (
+                      <>
+                        <UserPlus className="h-4 w-4" aria-hidden="true" />
+                        {t.portal.registerWithPasswordBtn}
+                      </>
+                    )}
+                  </button>
+                </form>
+              </div>
             </div>
           ) : (
             /* STEP 2: FIRST-TIME PI REGISTRATION & INFORMED CONSENT */
@@ -261,9 +541,7 @@ export function PIAuthPortal({
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-xs text-indigo-950">
                 <span>
                   {t.portal.signedInAsPrefix}
-                  <strong>
-                    {pendingProfileUser.email || pendingProfileUser.displayName}
-                  </strong>
+                  <strong>{pendingAccountDisplay}</strong>
                   {t.portal.signedInAsSuffix}
                 </span>
                 <button

@@ -40,6 +40,28 @@ export interface Translations {
     badgeBackup: string;
     signInWithGoogle: string;
     openingGoogle: string;
+    dividerOrPassword: string;
+    tabSignIn: string;
+    tabRegister: string;
+    identifierLabel: string;
+    identifierPlaceholder: string;
+    identifierHint: string;
+    passwordLabel: string;
+    passwordPlaceholder: string;
+    newPasswordPlaceholder: string;
+    confirmPasswordLabel: string;
+    confirmPasswordPlaceholder: string;
+    signInWithPasswordBtn: string;
+    signingIn: string;
+    registerWithPasswordBtn: string;
+    registering: string;
+    forgotPassword: string;
+    resetSentSuccess: string;
+    errPasswordRequired: string;
+    errPasswordTooShort: string;
+    errPasswordMismatch: string;
+    showPasswordAria: string;
+    hidePasswordAria: string;
     signedInAsPrefix: string;
     signedInAsSuffix: string;
     switchAccount: string;
@@ -75,6 +97,7 @@ export interface Translations {
   header: {
     piPrefix: string;
     registeredPrefix: string;
+    adminUsers: string;
     driveConnected: string;
     backupAndCsv: string;
     newProject: string;
@@ -349,6 +372,40 @@ export interface Translations {
     csvBackupDownloaded: string;
   };
 
+  // Admin PI Account Provisioning Modal
+  adminModal: {
+    title: string;
+    subtitle: string;
+    formTitle: string;
+    piNameLabel: string;
+    piNamePlaceholder: string;
+    usernameLabel: string;
+    usernamePlaceholder: string;
+    passwordLabel: string;
+    generatePassword: string;
+    contactEmailLabel: string;
+    institutionLabel: string;
+    createBtn: string;
+    creatingBtn: string;
+    createdBannerTitle: string;
+    createdBannerNote: string;
+    loginUrlLabel: string;
+    usernameValueLabel: string;
+    passwordValueLabel: string;
+    copyCredentials: string;
+    copied: string;
+    dismissCredentials: string;
+    listTitle: (count: number) => string;
+    listEmpty: string;
+    listLoading: string;
+    listNote: string;
+    removeLogAria: string;
+    toastCreatedTitle: string;
+    toastCreatedDesc: (username: string) => string;
+    toastCopied: string;
+    toastRemoved: string;
+  };
+
   // Error Boundary
   errorBoundary: {
     title: string;
@@ -412,7 +469,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       subtitle:
         'Track IRB submissions, monitor approval and expiration timelines, and send 6-, 3-, 2-, 1.5-, and 1-month renewal reminders to your research team in one private workspace.',
       step1Title: '1. Sign In',
-      step1Sub: 'Google account',
+      step1Sub: 'Google or password',
       step2Title: '2. Consent Once',
       step2Sub: 'New PIs only',
       step3Title: '3. Private Hub',
@@ -420,8 +477,31 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       badgeIsolated: 'Isolated per PI',
       badgeAlerts: '6 / 3 / 2 / 1.5 / 1 M Alerts',
       badgeBackup: 'Drive & CSV Backup',
-      signInWithGoogle: 'Sign In or Register with Google',
+      signInWithGoogle: 'Continue with Google',
       openingGoogle: 'Opening Google Sign-In...',
+      dividerOrPassword: 'Or sign in / register with username & password',
+      tabSignIn: 'Sign In',
+      tabRegister: 'Register',
+      identifierLabel: 'Username or Email',
+      identifierPlaceholder: 'e.g., dr.chen or chen@hospital.org.tw',
+      identifierHint: '3–40 chars (letters, numbers, . _ -) or institutional email',
+      passwordLabel: 'Password',
+      passwordPlaceholder: 'Enter your password',
+      newPasswordPlaceholder: 'At least 8 characters',
+      confirmPasswordLabel: 'Confirm Password',
+      confirmPasswordPlaceholder: 'Re-enter password',
+      signInWithPasswordBtn: 'Sign In',
+      signingIn: 'Signing in...',
+      registerWithPasswordBtn: 'Create Account',
+      registering: 'Creating account...',
+      forgotPassword: 'Forgot password?',
+      resetSentSuccess:
+        'Password reset email sent. Please check your inbox and spam folder.',
+      errPasswordRequired: 'Please enter your password.',
+      errPasswordTooShort: 'Password must be at least 8 characters long.',
+      errPasswordMismatch: 'Passwords do not match.',
+      showPasswordAria: 'Show password',
+      hidePasswordAria: 'Hide password',
       signedInAsPrefix: 'Signed in as ',
       signedInAsSuffix:
         '. Complete your PI details and consent below to initialize your private workspace.',
@@ -462,6 +542,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     header: {
       piPrefix: 'PI:',
       registeredPrefix: 'Registered',
+      adminUsers: 'Manage PIs',
       driveConnected: 'Drive Connected',
       backupAndCsv: 'Backup & CSV',
       newProject: 'New IRB Project',
@@ -773,6 +854,43 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       csvBackupDownloaded: 'CSV backup downloaded',
     },
 
+    adminModal: {
+      title: 'Create PI Accounts (Admin)',
+      subtitle:
+        'Provision username/password logins for Principal Investigators without signing out. Each PI confirms their own consent once on first sign-in.',
+      formTitle: 'New PI Account',
+      piNameLabel: 'PI Full Name',
+      piNamePlaceholder: 'e.g., Dr. Mei-Ling Wang',
+      usernameLabel: 'Username or Email',
+      usernamePlaceholder: 'e.g., dr.wang or wang@hospital.org.tw',
+      passwordLabel: 'Temporary Password',
+      generatePassword: 'Generate',
+      contactEmailLabel: 'Institutional Email',
+      institutionLabel: 'Department / Research Group',
+      createBtn: 'Create PI Account',
+      creatingBtn: 'Creating Account...',
+      createdBannerTitle: 'Account created — share these credentials securely',
+      createdBannerNote:
+        'This password is shown only once and is never saved to the database.',
+      loginUrlLabel: 'App URL:',
+      usernameValueLabel: 'Username:',
+      passwordValueLabel: 'Password:',
+      copyCredentials: 'Copy Credentials',
+      copied: 'Copied',
+      dismissCredentials: 'Hide',
+      listTitle: (count) => `Admin-Created Accounts (${count})`,
+      listEmpty: 'No PI accounts created from this panel yet.',
+      listLoading: 'Loading created accounts...',
+      listNote:
+        'Removing a row only clears this log; to disable a login or reset a password, manage it in Firebase Console → Authentication.',
+      removeLogAria: 'Remove from log',
+      toastCreatedTitle: 'PI account created',
+      toastCreatedDesc: (username) =>
+        `${username} can now sign in with their username and password.`,
+      toastCopied: 'Login credentials copied to clipboard',
+      toastRemoved: 'Directory entry removed',
+    },
+
     errorBoundary: {
       title: 'Something went wrong',
       body: 'The IRB workspace encountered an unexpected error. Reloading usually resolves temporary session or connection issues.',
@@ -835,7 +953,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       subtitle:
         '在專屬的私密空間中集中追蹤 IRB 送審進度、掌握核准與有效期限，並於到期前 6、3、2、1.5 及 1 個月提醒研究團隊辦理續審。',
       step1Title: '1. 登入帳號',
-      step1Sub: '使用 Google 帳號',
+      step1Sub: 'Google 或帳號密碼',
       step2Title: '2. 確認同意書',
       step2Sub: '僅首次使用填寫',
       step3Title: '3. 專屬工作區',
@@ -843,8 +961,30 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       badgeIsolated: '各主持人資料獨立隔離',
       badgeAlerts: '6 / 3 / 2 / 1.5 / 1 個月提醒',
       badgeBackup: 'Google 雲端硬碟與 CSV 備份',
-      signInWithGoogle: '使用 Google 帳號登入或註冊',
+      signInWithGoogle: '使用 Google 帳號繼續',
       openingGoogle: '正在開啟 Google 登入視窗...',
+      dividerOrPassword: '或使用帳號密碼登入／註冊',
+      tabSignIn: '帳號登入',
+      tabRegister: '註冊新帳號',
+      identifierLabel: '帳號或電子信箱',
+      identifierPlaceholder: '例如：dr.chen 或 chen@hospital.org.tw',
+      identifierHint: '3–40 字元（英數字、. _ -）或機構電子信箱',
+      passwordLabel: '密碼',
+      passwordPlaceholder: '請輸入密碼',
+      newPasswordPlaceholder: '至少 8 個字元',
+      confirmPasswordLabel: '確認密碼',
+      confirmPasswordPlaceholder: '請再次輸入密碼',
+      signInWithPasswordBtn: '登入',
+      signingIn: '登入中...',
+      registerWithPasswordBtn: '建立帳號',
+      registering: '建立帳號中...',
+      forgotPassword: '忘記密碼？',
+      resetSentSuccess: '已寄出密碼重設信，請至信箱（含垃圾郵件匣）查收。',
+      errPasswordRequired: '請輸入密碼。',
+      errPasswordTooShort: '密碼至少須 8 個字元。',
+      errPasswordMismatch: '兩次輸入的密碼不一致。',
+      showPasswordAria: '顯示密碼',
+      hidePasswordAria: '隱藏密碼',
       signedInAsPrefix: '已使用 ',
       signedInAsSuffix: ' 登入。請填寫以下計畫主持人基本資料並確認同意事項，以啟用您的專屬工作區。',
       switchAccount: '切換帳號',
@@ -882,6 +1022,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     header: {
       piPrefix: '計畫主持人：',
       registeredPrefix: '啟用日期',
+      adminUsers: '管理帳號',
       driveConnected: '雲端硬碟已連結',
       backupAndCsv: '備份與 CSV',
       newProject: '新增 IRB 計畫',
@@ -1182,6 +1323,41 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       emptyCsvDownloaded: '已下載空白 CSV 範本',
       emptyCsvDownloadedDesc: (file) => `${file} — 填寫完成後即可直接匯入。`,
       csvBackupDownloaded: '已下載 CSV 備份檔',
+    },
+
+    adminModal: {
+      title: '建立計畫主持人帳號（管理員）',
+      subtitle:
+        '免登出即可為其他計畫主持人建立帳號與密碼，對方首次登入時將自行確認同意書並進入獨立工作區。',
+      formTitle: '新增主持人帳號',
+      piNameLabel: '計畫主持人姓名',
+      piNamePlaceholder: '例如：王美玲 醫師',
+      usernameLabel: '登入帳號或電子信箱',
+      usernamePlaceholder: '例如：dr.wang 或 wang@hospital.org.tw',
+      passwordLabel: '初始密碼',
+      generatePassword: '自動產生',
+      contactEmailLabel: '機構電子信箱',
+      institutionLabel: '科部／研究團隊',
+      createBtn: '建立主持人帳號',
+      creatingBtn: '建立中...',
+      createdBannerTitle: '帳號建立完成 — 請安全提供以下登入資訊',
+      createdBannerNote: '此密碼僅顯示一次，系統不會將密碼儲存於資料庫中。',
+      loginUrlLabel: '登入網址：',
+      usernameValueLabel: '帳號：',
+      passwordValueLabel: '初始密碼：',
+      copyCredentials: '複製登入資訊',
+      copied: '已複製',
+      dismissCredentials: '隱藏',
+      listTitle: (count) => `已建立的主持人帳號（${count}）`,
+      listEmpty: '尚未透過此介面建立任何主持人帳號。',
+      listLoading: '載入帳號紀錄中...',
+      listNote:
+        '移除項目僅會清除此紀錄清單；若需停用帳號或重設密碼，請至 Firebase Console → Authentication 操作。',
+      removeLogAria: '從清單移除',
+      toastCreatedTitle: '已建立主持人帳號',
+      toastCreatedDesc: (username) => `${username} 現在可使用帳號密碼登入。`,
+      toastCopied: '已複製登入資訊至剪貼簿',
+      toastRemoved: '已從清單移除紀錄',
     },
 
     errorBoundary: {
