@@ -8,6 +8,8 @@ export const CSV_HEADERS = [
   'piRole',
   'responsibleName',
   'responsibleEmail',
+  'professorName',
+  'professorEmail',
   'expirationDate',
   'approvalDate',
   'notes',
@@ -34,6 +36,8 @@ export const CSV_COLUMN_REFERENCE: Array<{
   { column: 'piRole', required: false, format: 'PI | Co-PI' },
   { column: 'responsibleName', required: false, format: 'Assistant name' },
   { column: 'responsibleEmail', required: false, format: 'Assistant email for 6 / 3 / 2 / 1.5 / 1-month reminders' },
+  { column: 'professorName', required: false, format: 'Supervising professor name (optional)' },
+  { column: 'professorEmail', required: false, format: "Professor's email (optional)" },
   { column: 'expirationDate', required: false, format: 'YYYY-MM-DD (blank if not approved yet)' },
   { column: 'approvalDate', required: false, format: 'YYYY-MM-DD (optional)' },
   { column: 'notes', required: false, format: 'IRB decision timeline or remarks' },
@@ -64,6 +68,8 @@ export function serializeProjectsToCsv(projects: IRBProject[]): string {
       p.piRole,
       p.responsibleName,
       p.responsibleEmail,
+      p.professorName ?? '',
+      p.professorEmail ?? '',
       p.expirationDate ?? '',
       p.approvalDate ?? '',
       p.notes,
@@ -230,6 +236,19 @@ export function parseProjectsFromCsv(csvText: string): {
     'email',
     'contactemail',
   ]);
+  const idxProfName = colIndex([
+    'professorname',
+    'professor',
+    'supervisingprofessor',
+    'supervisor',
+    'advisor',
+    'advisorname',
+  ]);
+  const idxProfEmail = colIndex([
+    'professoremail',
+    'supervisoremail',
+    'advisoremail',
+  ]);
   const idxExp = colIndex(['expirationdate', 'expiration', 'expirydate', 'deadline']);
   const idxApproval = colIndex(['approvaldate', 'submissiondate', 'approved']);
   const idxNotes = colIndex(['notes', 'remarks', 'timeline']);
@@ -324,8 +343,10 @@ export function parseProjectsFromCsv(csvText: string): {
       title,
       status: normalizeStatus(get(idxStatus)),
       piRole: normalizePIRole(get(idxRole)),
-      responsibleName: get(idxRespName) || 'Unassigned',
-      responsibleEmail: email,
+      responsibleName: get(idxRespName, 160) || 'Unassigned',
+      responsibleEmail: email.slice(0, 254),
+      professorName: get(idxProfName, 160),
+      professorEmail: get(idxProfEmail, 254),
       expirationDate: validExp,
       approvalDate: validApproval,
       notes: get(idxNotes),

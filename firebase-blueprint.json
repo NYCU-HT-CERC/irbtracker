@@ -113,6 +113,16 @@
           "maxLength": 254,
           "description": "Assistant email address for 6-, 3-, 2-, 1.5-, and 1-month renewal reminders."
         },
+        "professorName": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Name of the professor supervising the assistant (optional)."
+        },
+        "professorEmail": {
+          "type": "string",
+          "maxLength": 254,
+          "description": "Email address of the supervising professor (optional)."
+        },
         "piRole": {
           "type": "string",
           "enum": ["PI", "Co-PI"],

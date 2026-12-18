@@ -81,7 +81,7 @@ export function ProjectTable({
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[980px] border-collapse text-left">
+        <table className="w-full min-w-[1080px] border-collapse text-left">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
               <th scope="col" className="min-w-[280px] py-3.5 pr-3 pl-5">
@@ -102,6 +102,9 @@ export function ProjectTable({
               </th>
               <th scope="col" className="w-[1%] px-3 py-3.5 whitespace-nowrap">
                 {t.table.colResponsible}
+              </th>
+              <th scope="col" className="w-[1%] px-3 py-3.5 whitespace-nowrap">
+                {t.table.colProfessor}
               </th>
               <th scope="col" className="w-[1%] px-2.5 py-3.5 whitespace-nowrap">
                 {t.table.colPiRole}
@@ -203,6 +206,24 @@ export function ProjectTable({
                     >
                       {project.responsibleName}
                     </p>
+                  </td>
+
+                  {/* PROFESSOR */}
+                  <td className="w-[1%] px-3 py-4 align-middle whitespace-nowrap">
+                    {project.professorName ? (
+                      <p
+                        className="max-w-[165px] truncate text-sm font-medium text-slate-700"
+                        title={
+                          project.professorEmail
+                            ? `${project.professorName} (${project.professorEmail})`
+                            : project.professorName
+                        }
+                      >
+                        {project.professorName}
+                      </p>
+                    ) : (
+                      <span className="text-sm text-slate-400">—</span>
+                    )}
                   </td>
 
                   {/* PI ROLE */}

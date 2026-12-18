@@ -53,13 +53,22 @@ export function ReminderEmailModal({
   useEffect(() => {
     if (!isOpen || !project || !milestone) return;
     const draft = buildDefaultReminderEmail(project, milestone, language);
-    setTo(project.responsibleEmail || '');
-    setCc(
-      defaultCcEmail &&
-        defaultCcEmail.toLowerCase() !== (project.responsibleEmail || '').toLowerCase()
-        ? defaultCcEmail
-        : ''
-    );
+    const toEmail = (project.responsibleEmail || '').trim();
+    setTo(toEmail);
+
+    const ccCandidates = [project.professorEmail, defaultCcEmail]
+      .map((item) => (item || '').trim())
+      .filter(Boolean);
+    const seen = new Set<string>(toEmail ? [toEmail.toLowerCase()] : []);
+    const uniqueCc: string[] = [];
+    for (const email of ccCandidates) {
+      const lower = email.toLowerCase();
+      if (!seen.has(lower)) {
+        seen.add(lower);
+        uniqueCc.push(email);
+      }
+    }
+    setCc(uniqueCc.join(', '));
     setSubject(draft.subject);
     setBody(draft.body);
     setError(null);

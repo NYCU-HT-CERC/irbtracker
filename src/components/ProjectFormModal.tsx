@@ -25,6 +25,7 @@ interface ProjectFormModalProps {
   editingProject: IRBProject | null;
   suggestedCode: string;
   knownResponsibles?: KnownResponsible[];
+  knownProfessors?: KnownResponsible[];
   onClose: () => void;
   onSave: (project: IRBProject) => void;
   onDelete?: (projectId: string) => void;
@@ -43,6 +44,7 @@ export function ProjectFormModal({
   editingProject,
   suggestedCode,
   knownResponsibles = [],
+  knownProfessors = [],
   onClose,
   onSave,
   onDelete,
@@ -55,6 +57,8 @@ export function ProjectFormModal({
   const [piRole, setPiRole] = useState<PIRole>('PI');
   const [responsibleName, setResponsibleName] = useState('');
   const [responsibleEmail, setResponsibleEmail] = useState('');
+  const [professorName, setProfessorName] = useState('');
+  const [professorEmail, setProfessorEmail] = useState('');
   const [expirationDate, setExpirationDate] = useState('');
   const [approvalDate, setApprovalDate] = useState('');
   const [notes, setNotes] = useState('');
@@ -73,6 +77,8 @@ export function ProjectFormModal({
       setPiRole(editingProject.piRole);
       setResponsibleName(editingProject.responsibleName);
       setResponsibleEmail(editingProject.responsibleEmail);
+      setProfessorName(editingProject.professorName ?? '');
+      setProfessorEmail(editingProject.professorEmail ?? '');
       setExpirationDate(editingProject.expirationDate ?? '');
       setApprovalDate(editingProject.approvalDate ?? '');
       setNotes(editingProject.notes);
@@ -90,6 +96,8 @@ export function ProjectFormModal({
       setPiRole('PI');
       setResponsibleName('');
       setResponsibleEmail('');
+      setProfessorName('');
+      setProfessorEmail('');
       setExpirationDate('');
       setApprovalDate('');
       setNotes('');
@@ -150,6 +158,46 @@ export function ProjectFormModal({
     }
   };
 
+  const handleProfessorNameChange = (nextName: string) => {
+    setProfessorName(nextName);
+    if (!professorEmail.trim()) {
+      const matched = knownProfessors.find(
+        (person) => person.name.toLowerCase() === nextName.trim().toLowerCase()
+      );
+      if (matched?.email) {
+        setProfessorEmail(matched.email);
+      }
+    }
+  };
+
+  const handleProfessorEmailChange = (nextEmail: string) => {
+    setProfessorEmail(nextEmail);
+    if (!professorName.trim() && nextEmail.includes('@')) {
+      const matched = knownProfessors.find(
+        (person) => person.email.toLowerCase() === nextEmail.trim().toLowerCase()
+      );
+      if (matched?.name) {
+        setProfessorName(matched.name);
+      }
+    }
+  };
+
+  const handleLookupProfessorNameFromEmail = () => {
+    const email = professorEmail.trim();
+    if (!email) return;
+    const matched = knownProfessors.find(
+      (person) => person.email.toLowerCase() === email.toLowerCase()
+    );
+    if (matched?.name) {
+      setProfessorName(matched.name);
+      return;
+    }
+    const inferred = inferNameFromEmail(email);
+    if (inferred) {
+      setProfessorName(inferred);
+    }
+  };
+
   const toggleReminderSent = (milestone: ReminderMilestone) => {
     setReminders((prev) => {
       const current = prev[milestone];
@@ -171,6 +219,8 @@ export function ProjectFormModal({
     const trimmedCode = protocolCode.trim() || suggestedCode;
     const trimmedResp = responsibleName.trim();
     const trimmedEmail = responsibleEmail.trim();
+    const trimmedProfName = professorName.trim();
+    const trimmedProfEmail = professorEmail.trim();
 
     if (!trimmedTitle) {
       setError(t.projectForm.errTitleRequired);
@@ -182,6 +232,10 @@ export function ProjectFormModal({
     }
     if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       setError(t.projectForm.errInvalidRespEmail);
+      return;
+    }
+    if (trimmedProfEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedProfEmail)) {
+      setError(t.projectForm.errInvalidProfEmail);
       return;
     }
     if (status === 'Approved / Active' && !expirationDate) {
@@ -199,6 +253,8 @@ export function ProjectFormModal({
       piRole,
       responsibleName: trimmedResp,
       responsibleEmail: trimmedEmail,
+      professorName: trimmedProfName,
+      professorEmail: trimmedProfEmail,
       expirationDate: expirationDate || null,
       approvalDate: approvalDate || null,
       notes: notes.trim(),
@@ -404,6 +460,70 @@ export function ProjectFormModal({
                     }
                   }}
                   placeholder={t.portal.piEmailPlaceholder}
+                  className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="irb-prof-name"
+                    className="block text-xs font-semibold text-slate-700"
+                  >
+                    {t.projectForm.professorName}{' '}
+                    <span className="font-normal text-slate-400">{t.optional}</span>
+                  </label>
+                  {professorEmail.includes('@') && !professorName.trim() && (
+                    <button
+                      type="button"
+                      onClick={handleLookupProfessorNameFromEmail}
+                      className="text-[11px] font-medium text-indigo-600 hover:text-indigo-700 hover:underline"
+                    >
+                      {t.projectForm.autoFillFromEmail}
+                    </button>
+                  )}
+                </div>
+                <input
+                  id="irb-prof-name"
+                  type="text"
+                  list="known-professor-names"
+                  maxLength={160}
+                  value={professorName}
+                  onChange={(e) => handleProfessorNameChange(e.target.value)}
+                  placeholder={t.projectForm.professorPlaceholder}
+                  className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                />
+                {knownProfessors.length > 0 && (
+                  <datalist id="known-professor-names">
+                    {knownProfessors.map((person) => (
+                      <option key={person.name} value={person.name} />
+                    ))}
+                  </datalist>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="irb-prof-email"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  {t.projectForm.professorEmail}{' '}
+                  <span className="font-normal text-slate-400">{t.optional}</span>
+                </label>
+                <input
+                  id="irb-prof-email"
+                  type="email"
+                  maxLength={254}
+                  value={professorEmail}
+                  onChange={(e) => handleProfessorEmailChange(e.target.value)}
+                  onBlur={() => {
+                    if (!professorName.trim() && professorEmail.includes('@')) {
+                      handleLookupProfessorNameFromEmail();
+                    }
+                  }}
+                  placeholder={t.projectForm.professorEmailPlaceholder}
                   className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
                 />
               </div>

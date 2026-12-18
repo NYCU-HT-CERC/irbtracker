@@ -131,6 +131,7 @@ export interface Translations {
     colProjectNameAndId: { main: string; connector?: string; idPart?: string };
     colStatus: string;
     colResponsible: string;
+    colProfessor: string;
     colPiRole: string;
     colExpiration: string;
     colReminders: string;
@@ -186,6 +187,10 @@ export interface Translations {
     responsiblePlaceholder: string;
     autoFillFromEmail: string;
     responsibleEmail: string;
+    professorName: string;
+    professorPlaceholder: string;
+    professorEmail: string;
+    professorEmailPlaceholder: string;
     expirationDate: string;
     approvalDate: string;
     notes: string;
@@ -203,6 +208,7 @@ export interface Translations {
     errTitleRequired: string;
     errResponsibleRequired: string;
     errInvalidRespEmail: string;
+    errInvalidProfEmail: string;
     errExpirationRequired: string;
   };
 
@@ -565,7 +571,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       allResponsible: 'All Assistants',
       filterByRoleAria: 'Filter by role',
       filterByResponsibleAria: 'Filter by assistant',
-      searchPlaceholder: 'Search project, ID, or assistant...',
+      searchPlaceholder: 'Search project, ID, assistant, or professor...',
       searchAria: 'Search IRB projects',
     },
 
@@ -573,6 +579,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       colProjectNameAndId: { main: 'PROJECT NAME', connector: 'and', idPart: 'ID' },
       colStatus: 'Status',
       colResponsible: 'Assistant',
+      colProfessor: 'Professor',
       colPiRole: 'Role',
       colExpiration: 'Expiration',
       colReminders: 'Automated Reminders',
@@ -631,6 +638,10 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       responsiblePlaceholder: 'e.g., Alice Smith',
       autoFillFromEmail: 'Auto-fill from email',
       responsibleEmail: 'Assistant Email (for Reminders)',
+      professorName: 'Professor Name',
+      professorPlaceholder: 'e.g., Prof. David Chen',
+      professorEmail: "Professor's Email",
+      professorEmailPlaceholder: 'prof.chen@university.edu',
       expirationDate: 'Expiration Date',
       approvalDate: 'Approval / Submission Date',
       notes: 'IRB Decision & Renewal Notes',
@@ -651,6 +662,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       errResponsibleRequired: 'Please enter the name of the assistant.',
       errInvalidRespEmail:
         'Please enter a valid email address for the assistant.',
+      errInvalidProfEmail:
+        'Please enter a valid email address for the professor.',
       errExpirationRequired:
         'Approved / Active projects require an IRB Expiration Date to calculate 6-, 3-, 2-, 1.5-, and 1-month renewal reminders.',
     },
@@ -734,7 +747,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       exportCsv: (count) => `Export CSV (${count})`,
       downloadEmptyCsv: 'Download Empty CSV Template',
       importCsv: 'Import CSV File',
-      csvRefSummary: 'CSV Column Reference (19 columns for empty database template)',
+      csvRefSummary: 'CSV Column Reference (21 columns for empty database template)',
       csvRefColHeader: 'Column Header',
       csvRefColRequired: 'Required',
       csvRefColFormat: 'Expected Format / Values',
@@ -779,6 +792,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         { column: 'piRole', required: false, format: 'PI | Co-PI' },
         { column: 'responsibleName', required: false, format: 'Assistant name' },
         { column: 'responsibleEmail', required: false, format: 'Assistant email for 6 / 3 / 2 / 1.5 / 1-month reminders' },
+        { column: 'professorName', required: false, format: 'Supervising professor name (optional)' },
+        { column: 'professorEmail', required: false, format: "Professor's email (optional)" },
         { column: 'expirationDate', required: false, format: 'YYYY-MM-DD (blank if not approved yet)' },
         { column: 'approvalDate', required: false, format: 'YYYY-MM-DD (optional)' },
         { column: 'notes', required: false, format: 'IRB decision timeline or remarks' },
@@ -1045,7 +1060,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       allResponsible: '全部助理',
       filterByRoleAria: '依角色篩選',
       filterByResponsibleAria: '依助理篩選',
-      searchPlaceholder: '搜尋計畫名稱、編號或助理...',
+      searchPlaceholder: '搜尋計畫名稱、編號、助理或指導教授...',
       searchAria: '搜尋 IRB 計畫',
     },
 
@@ -1053,6 +1068,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       colProjectNameAndId: { main: '計畫名稱與編號' },
       colStatus: '狀態',
       colResponsible: '助理',
+      colProfessor: '指導教授',
       colPiRole: '角色',
       colExpiration: '到期日',
       colReminders: '續審提醒',
@@ -1109,6 +1125,10 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       responsiblePlaceholder: '例如：林小華',
       autoFillFromEmail: '依信箱自動帶入姓名',
       responsibleEmail: '助理電子信箱（提醒收件用）',
+      professorName: '指導教授姓名',
+      professorPlaceholder: '例如：陳大明 教授',
+      professorEmail: '指導教授電子信箱',
+      professorEmailPlaceholder: 'prof.chen@university.edu.tw',
       expirationDate: '有效期限（到期日）',
       approvalDate: '核准／送審日期',
       notes: 'IRB 審查決議與續審備註',
@@ -1128,6 +1148,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       errTitleRequired: '請輸入計畫名稱。',
       errResponsibleRequired: '請輸入助理姓名。',
       errInvalidRespEmail: '請輸入有效的助理電子信箱。',
+      errInvalidProfEmail: '請輸入有效的指導教授電子信箱。',
       errExpirationRequired:
         '「已核准／執行中」的計畫必須填寫到期日，才能計算 6、3、2、1.5 與 1 個月續審提醒。',
     },
@@ -1210,7 +1231,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       exportCsv: (count) => `匯出 CSV（${count} 筆）`,
       downloadEmptyCsv: '下載空白 CSV 範本',
       importCsv: '匯入 CSV 檔案',
-      csvRefSummary: 'CSV 欄位說明（共 19 欄空白資料庫範本參考）',
+      csvRefSummary: 'CSV 欄位說明（共 21 欄空白資料庫範本參考）',
       csvRefColHeader: '欄位標題',
       csvRefColRequired: '必填與否',
       csvRefColFormat: '格式說明／允許值',
@@ -1253,6 +1274,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         { column: 'piRole', required: false, format: 'PI | Co-PI' },
         { column: 'responsibleName', required: false, format: '助理姓名' },
         { column: 'responsibleEmail', required: false, format: '6／3／2／1.5／1 個月續審提醒信箱' },
+        { column: 'professorName', required: false, format: '指導教授姓名（選填）' },
+        { column: 'professorEmail', required: false, format: '指導教授電子信箱（選填）' },
         { column: 'expirationDate', required: false, format: 'YYYY-MM-DD（尚未核准可留空）' },
         { column: 'approvalDate', required: false, format: 'YYYY-MM-DD（選填）' },
         { column: 'notes', required: false, format: 'IRB 審查決議或續審備註' },

@@ -17,6 +17,8 @@ export interface IRBProject {
   status: IRBStatus;
   responsibleName: string;
   responsibleEmail: string;
+  professorName: string;
+  professorEmail: string;
   piRole: PIRole;
   expirationDate: string | null; // YYYY-MM-DD
   approvalDate: string | null; // YYYY-MM-DD

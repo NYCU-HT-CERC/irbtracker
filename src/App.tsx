@@ -341,6 +341,21 @@ export default function App() {
     return Array.from(byName.values()).sort((a, b) => a.name.localeCompare(b.name));
   }, [projects]);
 
+  // Unique Supervising Professors for form autocomplete
+  const knownProfessors = useMemo(() => {
+    const byName = new Map<string, { name: string; email: string }>();
+    for (const p of projects) {
+      const name = (p.professorName ?? '').trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      const existing = byName.get(key);
+      if (!existing || (!existing.email && p.professorEmail)) {
+        byName.set(key, { name, email: (p.professorEmail ?? '').trim() });
+      }
+    }
+    return Array.from(byName.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [projects]);
+
   // Filtered and Expiration-Date Sorted Projects (closest first by default)
   const displayedProjects = useMemo(() => {
     const queryText = searchQuery.trim().toLowerCase();
@@ -378,6 +393,8 @@ export default function App() {
           p.protocolCode,
           p.responsibleName,
           p.responsibleEmail,
+          p.professorName,
+          p.professorEmail,
           p.piRole,
           p.status,
           p.notes,
@@ -855,6 +872,7 @@ export default function App() {
         editingProject={editingProject}
         suggestedCode={suggestedCode}
         knownResponsibles={knownResponsibles}
+        knownProfessors={knownProfessors}
         onClose={() => {
           setFormOpen(false);
           setEditingProject(null);
