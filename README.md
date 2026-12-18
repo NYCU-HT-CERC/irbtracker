@@ -2,6 +2,8 @@
 
 A bilingual (**English** / **繁體中文（台灣）**) Principal Investigator (PI) dashboard for tracking Institutional Review Board (IRB) protocols, approval and expiration timelines, and multi-stage renewal reminders—with per-PI isolated cloud storage, CSV import/export, and optional Google Drive JSON backup.
 
+**Live App:** [https://irb-tracker.ai.studio/](https://irb-tracker.ai.studio/)
+
 ---
 
 ## Features
