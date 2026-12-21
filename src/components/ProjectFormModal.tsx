@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Loader2, Plus, Trash2, X } from 'lucide-react';
 import {
   CustomCategoryRecord,
+  CustomStatusRecord,
   IRBProject,
   IRBStatus,
   PIRole,
@@ -10,7 +11,9 @@ import {
 } from '../types/irb';
 import {
   createDefaultReminders,
+  DEFAULT_IRB_STATUSES,
   DEFAULT_PROJECT_CATEGORIES,
+  formatIRBStatus,
   formatProjectCategory,
   formatShortTimestamp,
   inferNameFromEmail,
@@ -33,16 +36,14 @@ interface ProjectFormModalProps {
   customCategoryRecords?: CustomCategoryRecord[];
   onAddCategory?: (name: string) => Promise<string | null>;
   onDeleteCategory?: (categoryId: string) => Promise<void>;
+  availableStatuses?: string[];
+  customStatusRecords?: CustomStatusRecord[];
+  onAddStatus?: (name: string) => Promise<string | null>;
+  onDeleteStatus?: (statusId: string) => Promise<void>;
   onClose: () => void;
   onSave: (project: IRBProject) => void;
   onDelete?: (projectId: string) => void;
 }
-
-const STATUS_OPTIONS: IRBStatus[] = [
-  'Approved / Active',
-  'Under Review',
-  'Preparation',
-];
 
 const ROLE_OPTIONS: PIRole[] = ['PI', 'Co-PI'];
 
@@ -56,6 +57,10 @@ export function ProjectFormModal({
   customCategoryRecords = [],
   onAddCategory,
   onDeleteCategory,
+  availableStatuses = [...DEFAULT_IRB_STATUSES],
+  customStatusRecords = [],
+  onAddStatus,
+  onDeleteStatus,
   onClose,
   onSave,
   onDelete,
@@ -72,6 +77,11 @@ export function ProjectFormModal({
   const [deletingCategoryId, setDeletingCategoryId] = useState<string | null>(null);
 
   const [status, setStatus] = useState<IRBStatus>('Approved / Active');
+  const [addingStatusOpen, setAddingStatusOpen] = useState(false);
+  const [newStatusInput, setNewStatusInput] = useState('');
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const [savingStatus, setSavingStatus] = useState(false);
+  const [deletingStatusId, setDeletingStatusId] = useState<string | null>(null);
   const [piRole, setPiRole] = useState<PIRole>('PI');
   const [responsibleName, setResponsibleName] = useState('');
   const [responsibleEmail, setResponsibleEmail] = useState('');
@@ -130,6 +140,9 @@ export function ProjectFormModal({
     setAddingCategoryOpen(false);
     setNewCategoryInput('');
     setCategoryError(null);
+    setAddingStatusOpen(false);
+    setNewStatusInput('');
+    setStatusError(null);
     setError(null);
     setConfirmingDelete(false);
   }, [isOpen, editingProject, suggestedCode]);
@@ -293,6 +306,61 @@ export function ProjectFormModal({
     }
   };
 
+  const handleCreateCustomStatus = async () => {
+    const cleaned = newStatusInput.trim().slice(0, 80);
+    setStatusError(null);
+    if (!cleaned) {
+      setStatusError(t.projectForm.errStatusEmpty);
+      return;
+    }
+    const alreadyExists = availableStatuses.some(
+      (st) =>
+        st.trim().toLowerCase() === cleaned.toLowerCase() ||
+        formatIRBStatus(st, language).trim().toLowerCase() === cleaned.toLowerCase()
+    );
+    if (alreadyExists) {
+      setStatusError(t.projectForm.errStatusExists);
+      return;
+    }
+
+    if (!onAddStatus) {
+      setStatus(cleaned);
+      setNewStatusInput('');
+      setAddingStatusOpen(false);
+      return;
+    }
+
+    setSavingStatus(true);
+    try {
+      const savedName = await onAddStatus(cleaned);
+      if (savedName) {
+        setStatus(savedName);
+        setNewStatusInput('');
+        setAddingStatusOpen(false);
+      }
+    } catch {
+      setStatusError(t.projectForm.errStatusSaveFailed);
+    } finally {
+      setSavingStatus(false);
+    }
+  };
+
+  const handleRemoveCustomStatus = async (rec: CustomStatusRecord) => {
+    if (!onDeleteStatus) return;
+    setDeletingStatusId(rec.id);
+    setStatusError(null);
+    try {
+      await onDeleteStatus(rec.id);
+      if (status === rec.name) {
+        setStatus('Preparation');
+      }
+    } catch {
+      setStatusError(t.projectForm.errStatusSaveFailed);
+    } finally {
+      setDeletingStatusId(null);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedTitle = title.trim();
@@ -353,12 +421,8 @@ export function ProjectFormModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="project-modal-title"
-      onClick={onClose}
     >
-      <div
-        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
           <div>
@@ -439,21 +503,33 @@ export function ProjectFormModal({
               </div>
 
               <div>
-                <label
-                  htmlFor="irb-status"
-                  className="block text-xs font-semibold text-slate-700"
-                >
-                  {t.projectForm.irbStatus}
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="irb-status"
+                    className="block text-xs font-semibold text-slate-700"
+                  >
+                    {t.projectForm.irbStatus}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddingStatusOpen((prev) => !prev);
+                      setStatusError(null);
+                    }}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 transition-colors hover:text-indigo-700 hover:underline whitespace-nowrap"
+                  >
+                    {addingStatusOpen ? t.cancel : t.projectForm.addStatusBtn}
+                  </button>
+                </div>
                 <select
                   id="irb-status"
                   value={status}
                   onChange={(e) => setStatus(e.target.value as IRBStatus)}
                   className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
                 >
-                  {STATUS_OPTIONS.map((opt) => (
+                  {availableStatuses.map((opt) => (
                     <option key={opt} value={opt}>
-                      {t.statusLabels[opt]}
+                      {formatIRBStatus(opt, language)}
                     </option>
                   ))}
                 </select>
@@ -484,6 +560,84 @@ export function ProjectFormModal({
                 </div>
               </div>
             </div>
+
+            {/* Inline Add Custom IRB Review Status */}
+            {addingStatusOpen && (
+              <div className="space-y-2.5 rounded-lg border border-indigo-200/80 bg-indigo-50/40 p-3">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    maxLength={80}
+                    value={newStatusInput}
+                    onChange={(e) => {
+                      setNewStatusInput(e.target.value);
+                      setStatusError(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void handleCreateCustomStatus();
+                      }
+                    }}
+                    placeholder={t.projectForm.newStatusPlaceholder}
+                    className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void handleCreateCustomStatus()}
+                    disabled={savingStatus}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 disabled:bg-slate-300 whitespace-nowrap"
+                  >
+                    {savingStatus ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        {t.projectForm.addingStatus}
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="h-3.5 w-3.5" />
+                        {t.projectForm.confirmAddStatus}
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {statusError && (
+                  <p className="text-xs text-red-600">{statusError}</p>
+                )}
+
+                {customStatusRecords.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    <span className="text-[11px] font-medium text-slate-500">
+                      {t.projectForm.manageCustomStatuses}
+                    </span>
+                    {customStatusRecords.map((rec) => (
+                      <span
+                        key={rec.id}
+                        className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                      >
+                        <span>{rec.name}</span>
+                        {onDeleteStatus && (
+                          <button
+                            type="button"
+                            onClick={() => void handleRemoveCustomStatus(rec)}
+                            disabled={deletingStatusId === rec.id}
+                            aria-label={`${t.projectForm.removeStatusAria}: ${rec.name}`}
+                            className="rounded p-0.5 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
+                          >
+                            {deletingStatusId === rec.id ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <X className="h-3 w-3" />
+                            )}
+                          </button>
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Project Category (計畫類別) + Inline Add Custom Category */}
             <div>

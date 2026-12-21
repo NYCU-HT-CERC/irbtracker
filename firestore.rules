@@ -106,7 +106,7 @@ service cloud.firestore {
         && data.protocolCode is string && data.protocolCode.size() >= 1 && data.protocolCode.size() <= 60
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 500
         && (!('projectCategory' in data) || (data.projectCategory is string && data.projectCategory.size() <= 100))
-        && data.status is string && data.status in ['Approved / Active', 'Under Review', 'Preparation']
+        && data.status is string && data.status.size() >= 1 && data.status.size() <= 80
         && data.responsibleName is string && data.responsibleName.size() >= 1 && data.responsibleName.size() <= 160
         && data.responsibleEmail is string && data.responsibleEmail.size() <= 254
         && (!('professorName' in data) || (data.professorName is string && data.professorName.size() <= 160))
@@ -126,6 +126,15 @@ service cloud.firestore {
         && data.ownerId is string && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid && data.ownerId == userId
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCustomIRBStatus(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'createdAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
         && data.createdAt is timestamp;
     }
 
@@ -283,6 +292,32 @@ service cloud.firestore {
         allow delete: if isOwner(userId)
           && isValidId(userId)
           && isValidId(categoryId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // --- Subcollection: Per-PI Custom IRB Review Statuses ---
+      match /statuses/{statusId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(statusId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isOwner(userId)
+          && isValidId(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(statusId)
+          && isValidCustomIRBStatus(incoming(), userId)
+          && incoming().createdAt == request.time
+          && hasActiveParentPIProfile(userId);
+
+        allow update: if false;
+
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(statusId)
           && existing().ownerId == request.auth.uid;
       }
     }

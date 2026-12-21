@@ -1,7 +1,8 @@
-import { IRBProject, IRBStatus, PIRole } from '../types/irb';
+import { IRBProject, PIRole } from '../types/irb';
 import {
   createDefaultReminders,
   formatLocalIsoDate,
+  normalizeIRBStatus,
   normalizeProjectCategory,
   parseLocalIsoDate,
 } from './irbHelpers';
@@ -47,7 +48,7 @@ export const CSV_COLUMN_REFERENCE: Array<{
   { column: 'protocolCode', required: false, format: 'e.g. PRJ-0001 (auto-generated if blank)' },
   { column: 'title', required: true, format: 'Project name / study title' },
   { column: 'projectCategory', required: false, format: '觀察性研究 | 新醫療器材 | 其他 (or custom category)' },
-  { column: 'status', required: false, format: 'Approved / Active | Under Review | Preparation' },
+  { column: 'status', required: false, format: 'Approved / Active | Under Review | Amending | Preparation (or custom)' },
   { column: 'piRole', required: false, format: 'PI | Co-PI' },
   { column: 'responsibleName', required: false, format: 'Assistant name' },
   { column: 'responsibleEmail', required: false, format: 'Assistant email for 6M–1M & 4W–1W reminders' },
@@ -197,17 +198,6 @@ function parseCsvMatrix(text: string): string[][] {
   }
 
   return rows.filter((r) => r.some((val) => val.length > 0));
-}
-
-function normalizeStatus(raw: string): IRBStatus {
-  const lower = raw.toLowerCase();
-  if (lower.includes('approv') || lower.includes('active') || lower.includes('pass')) {
-    return 'Approved / Active';
-  }
-  if (lower.includes('review')) {
-    return 'Under Review';
-  }
-  return 'Preparation';
 }
 
 function normalizePIRole(raw: string): PIRole {
@@ -406,7 +396,7 @@ export function parseProjectsFromCsv(csvText: string): {
       protocolCode: get(idxCode) || `PRJ-${String(i).padStart(4, '0')}`,
       title,
       projectCategory: normalizeProjectCategory(get(idxCategory, 100)),
-      status: normalizeStatus(get(idxStatus)),
+      status: normalizeIRBStatus(get(idxStatus, 80)),
       piRole: normalizePIRole(get(idxRole)),
       responsibleName: get(idxRespName, 160) || 'Unassigned',
       responsibleEmail: email.slice(0, 254),

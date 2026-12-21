@@ -35,6 +35,7 @@ import firebaseConfig from '../../firebase-applet-config.json';
 import {
   AdminCreatedAccountRecord,
   CustomCategoryRecord,
+  CustomStatusRecord,
   IRBProject,
   PIConsentProfile,
   ReminderMilestone,
@@ -567,7 +568,7 @@ function serializeProjectPayload(uid: string, project: IRBProject, isCreate: boo
     protocolCode: project.protocolCode.trim().slice(0, 60) || 'PRJ-0001',
     title: project.title.trim().slice(0, 500),
     projectCategory: (project.projectCategory ?? '').trim().slice(0, 100),
-    status: project.status,
+    status: (project.status ?? '').trim().slice(0, 80) || 'Preparation',
     responsibleName: project.responsibleName.trim().slice(0, 160) || 'Unassigned',
     responsibleEmail: project.responsibleEmail.trim().slice(0, 254),
     professorName: (project.professorName ?? '').trim().slice(0, 160),
@@ -924,4 +925,74 @@ export async function deletePICustomCategoryDoc(
     handleFirestoreError(err, OperationType.DELETE, path);
   }
 }
+
+// --- Firestore Per-PI Custom IRB Review Statuses CRUD ---
+export async function fetchPICustomStatuses(
+  uid: string
+): Promise<CustomStatusRecord[]> {
+  const path = `piProfiles/${uid}/statuses`;
+  try {
+    const q = query(
+      collection(db, 'piProfiles', uid, 'statuses'),
+      where('ownerId', '==', uid),
+      limit(100)
+    );
+    const snapshot = await getDocs(q);
+    const list: CustomStatusRecord[] = [];
+    for (const docSnap of snapshot.docs) {
+      const data = docSnap.data();
+      const name = typeof data.name === 'string' ? data.name.trim().slice(0, 80) : '';
+      if (!name) continue;
+      const createdAt =
+        data.createdAt instanceof Timestamp
+          ? data.createdAt.toDate().toISOString()
+          : typeof data.createdAt === 'string'
+          ? data.createdAt
+          : '';
+      list.push({ id: docSnap.id, name, createdAt });
+    }
+    return list.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function createPICustomStatusDoc(
+  uid: string,
+  name: string
+): Promise<CustomStatusRecord> {
+  const cleaned = name.trim().slice(0, 80);
+  if (!cleaned) {
+    throw new Error('Status name cannot be empty.');
+  }
+  const docId = makeSafeDocId(
+    `sts-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  );
+  const path = `piProfiles/${uid}/statuses/${docId}`;
+  const nowIso = new Date().toISOString();
+  try {
+    await setDoc(doc(db, 'piProfiles', uid, 'statuses', docId), {
+      ownerId: uid,
+      name: cleaned,
+      createdAt: serverTimestamp(),
+    });
+    return { id: docId, name: cleaned, createdAt: nowIso };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function deletePICustomStatusDoc(
+  uid: string,
+  statusId: string
+): Promise<void> {
+  const docId = makeSafeDocId(statusId);
+  const path = `piProfiles/${uid}/statuses/${docId}`;
+  try {
+    await deleteDoc(doc(db, 'piProfiles', uid, 'statuses', docId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
 

@@ -104,8 +104,9 @@
         },
         "status": {
           "type": "string",
-          "enum": ["Approved / Active", "Under Review", "Preparation"],
-          "description": "Current IRB review stage."
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Current IRB review stage (e.g., Approved / Active, Under Review, Amending, Preparation, or user-added custom status)."
         },
         "responsibleName": {
           "type": "string",
@@ -289,6 +290,32 @@
         }
       },
       "required": ["ownerId", "name", "createdAt"]
+    },
+    "CustomIRBStatus": {
+      "title": "CustomIRBStatus",
+      "description": "Custom IRB review status created by a Principal Investigator.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owning PI."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the custom IRB review status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of custom status creation."
+        }
+      },
+      "required": ["ownerId", "name", "createdAt"]
     }
   },
   "firestore": {
@@ -309,6 +336,12 @@
         "$ref": "#/entities/ProjectCategory"
       },
       "description": "Custom project categories created by the owning PI."
+    },
+    "/piProfiles/{userId}/statuses/{statusId}": {
+      "schema": {
+        "$ref": "#/entities/CustomIRBStatus"
+      },
+      "description": "Custom IRB review statuses created by the owning PI."
     },
     "/admins/{adminId}": {
       "schema": {

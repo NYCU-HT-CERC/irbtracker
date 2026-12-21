@@ -15,6 +15,7 @@ import {
 import type { User } from 'firebase/auth';
 import {
   CustomCategoryRecord,
+  CustomStatusRecord,
   IRBProject,
   PIConsentProfile,
   PIRoleFilter,
@@ -24,7 +25,9 @@ import {
 } from './types/irb';
 import {
   createSeedProjects,
+  DEFAULT_IRB_STATUSES,
   DEFAULT_PROJECT_CATEGORIES,
+  formatIRBStatus,
   formatProjectCategory,
   formatShortTimestamp,
   generateNextProtocolCode,
@@ -41,10 +44,13 @@ import {
   batchReplaceAllPIProjects,
   checkIsAdminUser,
   createPICustomCategoryDoc,
+  createPICustomStatusDoc,
   createPIProjectDoc,
   deletePICustomCategoryDoc,
+  deletePICustomStatusDoc,
   deletePIProjectDoc,
   fetchPICustomCategories,
+  fetchPICustomStatuses,
   fetchPIProfileDoc,
   isSyntheticAuthEmail,
   logoutPIAccount,
@@ -67,13 +73,6 @@ import { AdminUserModal } from './components/AdminUserModal';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { useLanguage } from './i18n/LanguageContext';
 
-const STATUS_TAB_KEYS: SummaryFilter[] = [
-  'all',
-  'Preparation',
-  'Under Review',
-  'Approved / Active',
-];
-
 const ROLE_TAB_KEYS: PIRoleFilter[] = ['all', 'PI', 'Co-PI'];
 
 export default function App() {
@@ -85,10 +84,11 @@ export default function App() {
   const [piProfile, setPiProfile] = useState<PIConsentProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
 
-  // Isolated Per-PI Projects & Custom Categories from Firestore
+  // Isolated Per-PI Projects, Custom Categories & Custom Statuses from Firestore
   const [projects, setProjects] = useState<IRBProject[]>([]);
   const [projectsLoading, setProjectsLoading] = useState(false);
   const [customCategories, setCustomCategories] = useState<CustomCategoryRecord[]>([]);
+  const [customStatuses, setCustomStatuses] = useState<CustomStatusRecord[]>([]);
 
   // Filters & Sorting
   const [activeFilter, setActiveFilter] = useState<SummaryFilter>('all');
@@ -138,6 +138,7 @@ export default function App() {
         setPiProfile(null);
         setProjects([]);
         setCustomCategories([]);
+        setCustomStatuses([]);
         setProjectsLoading(false);
         setProfileLoading(false);
         setFormOpen(false);
@@ -230,10 +231,11 @@ export default function App() {
     return () => unsubscribe();
   }, [piUser, piProfile?.consented, pushToast, t.toasts.syncProjectsError, t.toasts.syncProjectsErrorDesc]);
 
-  // 3b. Load PI's custom project categories once on workspace open
+  // 3b. Load PI's custom project categories & custom IRB statuses once on workspace open
   useEffect(() => {
     if (!piUser || !piProfile?.consented) {
       setCustomCategories([]);
+      setCustomStatuses([]);
       return;
     }
     let cancelled = false;
@@ -243,6 +245,13 @@ export default function App() {
       })
       .catch((err) => {
         console.error('Failed to load custom categories:', err);
+      });
+    fetchPICustomStatuses(piUser.uid)
+      .then((list) => {
+        if (!cancelled) setCustomStatuses(list);
+      })
+      .catch((err) => {
+        console.error('Failed to load custom statuses:', err);
       });
     return () => {
       cancelled = true;
@@ -406,6 +415,41 @@ export default function App() {
     return ordered;
   }, [customCategories, projects]);
 
+  // Combined ordered list of built-in defaults + saved custom IRB statuses + any imported project statuses
+  const availableStatuses = useMemo(() => {
+    const seen = new Set<string>();
+    const ordered: string[] = [];
+    const addUnique = (name: string) => {
+      const cleaned = name.trim();
+      if (!cleaned) return;
+      const key = cleaned.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        ordered.push(cleaned);
+      }
+    };
+    for (const def of DEFAULT_IRB_STATUSES) addUnique(def);
+    for (const rec of customStatuses) addUnique(rec.name);
+    for (const p of projects) {
+      if (p.status) addUnique(p.status);
+    }
+    return ordered;
+  }, [customStatuses, projects]);
+
+  const statusTabKeys: SummaryFilter[] = useMemo(() => {
+    // Keep familiar progression order for built-in tabs, followed by any custom statuses
+    const preferredBuiltInOrder = [
+      'Preparation',
+      'Under Review',
+      'Amending',
+      'Approved / Active',
+    ];
+    const extras = availableStatuses.filter(
+      (st) => !preferredBuiltInOrder.includes(st)
+    );
+    return ['all', ...preferredBuiltInOrder, ...extras];
+  }, [availableStatuses]);
+
   // Filtered and Expiration-Date Sorted Projects (closest first by default)
   const displayedProjects = useMemo(() => {
     const queryText = searchQuery.trim().toLowerCase();
@@ -418,9 +462,9 @@ export default function App() {
         return false;
       }
       if (
-        (activeFilter === 'Preparation' ||
-          activeFilter === 'Under Review' ||
-          activeFilter === 'Approved / Active') &&
+        activeFilter !== 'all' &&
+        activeFilter !== 'expiring60' &&
+        activeFilter !== 'expiring30' &&
         p.status !== activeFilter
       ) {
         return false;
@@ -456,6 +500,7 @@ export default function App() {
           p.professorEmail,
           p.piRole,
           p.status,
+          formatIRBStatus(p.status, language),
           p.notes,
         ]
           .join(' ')
@@ -609,6 +654,19 @@ export default function App() {
     setCustomCategories((prev) => prev.filter((item) => item.id !== categoryId));
   };
 
+  const handleAddCustomStatus = async (name: string): Promise<string | null> => {
+    if (!piUser) return null;
+    const created = await createPICustomStatusDoc(piUser.uid, name);
+    setCustomStatuses((prev) => [...prev, created]);
+    return created.name;
+  };
+
+  const handleDeleteCustomStatus = async (statusId: string): Promise<void> => {
+    if (!piUser) return;
+    await deletePICustomStatusDoc(piUser.uid, statusId);
+    setCustomStatuses((prev) => prev.filter((item) => item.id !== statusId));
+  };
+
   const handleResetFilters = () => {
     setActiveFilter('all');
     setPiRoleFilter('all');
@@ -732,16 +790,12 @@ export default function App() {
         {/* Filter & Search Toolbar */}
         <div className="mt-6 flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3.5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
-            {STATUS_TAB_KEYS.map((key) => {
+            {statusTabKeys.map((key) => {
               const isSelected = activeFilter === key;
               const label =
                 key === 'all'
                   ? t.toolbar.allProjects
-                  : key === 'Preparation' ||
-                    key === 'Under Review' ||
-                    key === 'Approved / Active'
-                  ? t.statusLabels[key]
-                  : key;
+                  : formatIRBStatus(key, language);
               return (
                 <button
                   key={key}
@@ -974,6 +1028,10 @@ export default function App() {
         customCategoryRecords={customCategories}
         onAddCategory={handleAddCustomCategory}
         onDeleteCategory={handleDeleteCustomCategory}
+        availableStatuses={availableStatuses}
+        customStatusRecords={customStatuses}
+        onAddStatus={handleAddCustomStatus}
+        onDeleteStatus={handleDeleteCustomStatus}
         onClose={() => {
           setFormOpen(false);
           setEditingProject(null);

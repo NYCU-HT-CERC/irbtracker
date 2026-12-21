@@ -39,6 +39,58 @@ export function normalizeProjectCategory(raw: unknown): string {
   return mapped ?? trimmed;
 }
 
+export const DEFAULT_IRB_STATUSES = [
+  'Approved / Active',
+  'Under Review',
+  'Amending',
+  'Preparation',
+] as const;
+
+const STATUS_ZH_MAP: Record<string, string> = {
+  'Approved / Active': '已核准／執行中',
+  'Under Review': '審查中',
+  Amending: '修正中',
+  Preparation: '準備送審',
+};
+
+const STATUS_EXACT_MAP: Record<string, string> = {
+  'approved / active': 'Approved / Active',
+  approved: 'Approved / Active',
+  active: 'Approved / Active',
+  '已核准／執行中': 'Approved / Active',
+  '已核准/執行中': 'Approved / Active',
+  已核准: 'Approved / Active',
+  'under review': 'Under Review',
+  審查中: 'Under Review',
+  amending: 'Amending',
+  amendment: 'Amending',
+  修正中: 'Amending',
+  變更中: 'Amending',
+  preparation: 'Preparation',
+  'in preparation': 'Preparation',
+  準備送審: 'Preparation',
+};
+
+export function normalizeIRBStatus(raw: unknown): string {
+  if (typeof raw !== 'string') return 'Preparation';
+  const trimmed = raw.trim().slice(0, 80);
+  if (!trimmed) return 'Preparation';
+  const mapped = STATUS_EXACT_MAP[trimmed.toLowerCase()];
+  return mapped ?? trimmed;
+}
+
+export function formatIRBStatus(
+  status: string | null | undefined,
+  language: Language = 'en'
+): string {
+  const cleaned = (status ?? '').trim();
+  if (!cleaned) return '';
+  if (language === 'zh-TW' && STATUS_ZH_MAP[cleaned]) {
+    return STATUS_ZH_MAP[cleaned];
+  }
+  return cleaned;
+}
+
 export function formatProjectCategory(
   category: string | null | undefined,
   language: Language = 'en'
@@ -282,10 +334,11 @@ export function sortProjectsByExpiration(
   projects: IRBProject[],
   direction: 'asc' | 'desc' = 'asc'
 ): IRBProject[] {
-  const statusWeight: Record<IRBProject['status'], number> = {
+  const statusWeight: Record<string, number> = {
     'Approved / Active': 0,
     'Under Review': 1,
-    Preparation: 2,
+    Amending: 2,
+    Preparation: 3,
   };
 
   return [...projects].sort((a, b) => {
@@ -304,7 +357,8 @@ export function sortProjectsByExpiration(
     if (aDate && !bDate) return -1;
     if (!aDate && bDate) return 1;
 
-    const statusDiff = statusWeight[a.status] - statusWeight[b.status];
+    const statusDiff =
+      (statusWeight[a.status] ?? 4) - (statusWeight[b.status] ?? 4);
     if (statusDiff !== 0) return statusDiff;
     return a.title.localeCompare(b.title);
   });
@@ -558,12 +612,6 @@ export function createSeedProjects(): IRBProject[] {
   ];
 }
 
-const VALID_STATUSES = new Set<IRBProject['status']>([
-  'Approved / Active',
-  'Under Review',
-  'Preparation',
-]);
-
 const VALID_PI_ROLES = new Set<IRBProject['piRole']>(['PI', 'Co-PI']);
 
 function clampString(value: unknown, maxLen: number): string {
@@ -595,10 +643,7 @@ export function sanitizeIRBProject(raw: unknown, fallbackIndex = 0): IRBProject 
   const title = clampString(obj.title, 500);
   if (!title) return null;
 
-  const statusCandidate = clampString(obj.status, 40) as IRBProject['status'];
-  const status: IRBProject['status'] = VALID_STATUSES.has(statusCandidate)
-    ? statusCandidate
-    : 'Preparation';
+  const status = normalizeIRBStatus(obj.status);
 
   const roleCandidate = clampString(obj.piRole, 20) as IRBProject['piRole'];
   const piRole: IRBProject['piRole'] = VALID_PI_ROLES.has(roleCandidate)

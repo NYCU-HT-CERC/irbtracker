@@ -11,6 +11,7 @@ import {
 import { IRBProject, ReminderMilestone } from '../types/irb';
 import {
   formatDisplayDate,
+  formatIRBStatus,
   formatLocalIsoDate,
   formatShortTimestamp,
   getDaysRemaining,
@@ -171,7 +172,11 @@ export function ProjectTable({
                   ? 'text-emerald-700 bg-emerald-50/90'
                   : project.status === 'Under Review'
                   ? 'text-blue-700 bg-blue-50/90'
-                  : 'text-slate-700 bg-slate-100';
+                  : project.status === 'Amending'
+                  ? 'text-amber-800 bg-amber-50/90'
+                  : project.status === 'Preparation'
+                  ? 'text-slate-700 bg-slate-100'
+                  : 'text-indigo-700 bg-indigo-50/90';
 
               const renderMilestoneChip = (milestone: ReminderMilestone) => {
                 const state = getMilestoneState(project, milestone);
@@ -279,7 +284,7 @@ export function ProjectTable({
                     <span
                       className={`inline-block rounded-md px-2 py-0.5 text-[11px] font-medium ${statusColor}`}
                     >
-                      {t.statusLabels[project.status]}
+                      {formatIRBStatus(project.status, language)}
                     </span>
                   </td>
 

@@ -1,4 +1,4 @@
-import { IRBStatus, PIRole, ReminderMilestone } from '../types/irb';
+import { BuiltInIRBStatus, PIRole, ReminderMilestone } from '../types/irb';
 
 export type Language = 'en' | 'zh-TW';
 
@@ -17,7 +17,7 @@ export interface Translations {
   unassigned: string;
 
   // Status & Role Display Labels
-  statusLabels: Record<IRBStatus, string>;
+  statusLabels: Record<BuiltInIRBStatus, string>;
   roleLabels: Record<PIRole, string>;
   roleShortLabels: Record<PIRole, string>;
   milestoneShortLabels: Record<ReminderMilestone, string>;
@@ -196,6 +196,15 @@ export interface Translations {
     errCategoryExists: string;
     errCategorySaveFailed: string;
     irbStatus: string;
+    addStatusBtn: string;
+    newStatusPlaceholder: string;
+    confirmAddStatus: string;
+    addingStatus: string;
+    manageCustomStatuses: string;
+    removeStatusAria: string;
+    errStatusEmpty: string;
+    errStatusExists: string;
+    errStatusSaveFailed: string;
     piRoleOnProject: string;
     responsiblePerson: string;
     responsiblePlaceholder: string;
@@ -451,6 +460,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     statusLabels: {
       'Approved / Active': 'Approved / Active',
       'Under Review': 'Under Review',
+      Amending: 'Amending',
       Preparation: 'Preparation',
     },
     roleLabels: {
@@ -673,6 +683,15 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       errCategoryExists: 'This category is already in the list.',
       errCategorySaveFailed: 'Could not save category. Please try again.',
       irbStatus: 'IRB Status',
+      addStatusBtn: '+ Add',
+      newStatusPlaceholder: 'e.g., Suspended, Closed, or Continuing Review',
+      confirmAddStatus: 'Add',
+      addingStatus: 'Adding...',
+      manageCustomStatuses: 'Added statuses:',
+      removeStatusAria: 'Remove custom status',
+      errStatusEmpty: 'Please enter an IRB status name.',
+      errStatusExists: 'This IRB status is already in the list.',
+      errStatusSaveFailed: 'Could not save status. Please try again.',
       piRoleOnProject: 'Role',
       responsiblePerson: 'Assistant',
       responsiblePlaceholder: 'e.g., Alice Smith',
@@ -829,7 +848,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         { column: 'protocolCode', required: false, format: 'e.g. PRJ-0001 (auto-generated if blank)' },
         { column: 'title', required: true, format: 'Project name / study title' },
         { column: 'projectCategory', required: false, format: '觀察性研究 | 新醫療器材 | 其他 (or custom)' },
-        { column: 'status', required: false, format: 'Approved / Active | Under Review | Preparation' },
+        { column: 'status', required: false, format: 'Approved / Active | Under Review | Amending | Preparation (or custom)' },
         { column: 'piRole', required: false, format: 'PI | Co-PI' },
         { column: 'responsibleName', required: false, format: 'Assistant name' },
         { column: 'responsibleEmail', required: false, format: 'Assistant email for 6M–1M and 4W–1W reminders' },
@@ -971,6 +990,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     statusLabels: {
       'Approved / Active': '已核准／執行中',
       'Under Review': '審查中',
+      Amending: '修正中',
       Preparation: '準備送審',
     },
     roleLabels: {
@@ -1187,6 +1207,15 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       errCategoryExists: '此計畫類別已存在於清單中。',
       errCategorySaveFailed: '無法儲存新類別，請再試一次。',
       irbStatus: 'IRB 審查狀態',
+      addStatusBtn: '+ 新增',
+      newStatusPlaceholder: '例如：結案審查中、已結案、補件中',
+      confirmAddStatus: '新增',
+      addingStatus: '新增中...',
+      manageCustomStatuses: '已新增自訂狀態：',
+      removeStatusAria: '移除自訂狀態',
+      errStatusEmpty: '請輸入 IRB 審查狀態名稱。',
+      errStatusExists: '此審查狀態已存在於清單中。',
+      errStatusSaveFailed: '無法儲存新狀態，請再試一次。',
       piRoleOnProject: '角色',
       responsiblePerson: '助理',
       responsiblePlaceholder: '例如：林小華',
@@ -1338,7 +1367,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         { column: 'protocolCode', required: false, format: '例如 PRJ-0001（留空將自動產生）' },
         { column: 'title', required: true, format: '研究計畫名稱' },
         { column: 'projectCategory', required: false, format: '觀察性研究 | 新醫療器材 | 其他（或自訂類別）' },
-        { column: 'status', required: false, format: 'Approved / Active | Under Review | Preparation' },
+        { column: 'status', required: false, format: 'Approved / Active | Under Review | Amending | Preparation（或自訂狀態）' },
         { column: 'piRole', required: false, format: 'PI | Co-PI' },
         { column: 'responsibleName', required: false, format: '助理姓名' },
         { column: 'responsibleEmail', required: false, format: '6～1 個月／4～1 週續審提醒信箱' },

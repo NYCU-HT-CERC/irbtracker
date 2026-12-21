@@ -1,4 +1,10 @@
-export type IRBStatus = 'Approved / Active' | 'Under Review' | 'Preparation';
+export type BuiltInIRBStatus =
+  | 'Approved / Active'
+  | 'Under Review'
+  | 'Amending'
+  | 'Preparation';
+
+export type IRBStatus = string;
 
 export type PIRole = 'PI' | 'Co-PI';
 
@@ -43,13 +49,17 @@ export interface CustomCategoryRecord {
   createdAt: string;
 }
 
+export interface CustomStatusRecord {
+  id: string;
+  name: string;
+  createdAt: string;
+}
+
 export type SummaryFilter =
   | 'all'
-  | 'Preparation'
-  | 'Under Review'
-  | 'Approved / Active'
   | 'expiring60'
-  | 'expiring30';
+  | 'expiring30'
+  | IRBStatus;
 
 export type PIRoleFilter = 'all' | 'PI' | 'Co-PI';
 
