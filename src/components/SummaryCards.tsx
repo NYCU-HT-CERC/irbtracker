@@ -1,4 +1,5 @@
 import {
+  AlertOctagon,
   AlertTriangle,
   CalendarClock,
   CheckCircle2,
@@ -11,6 +12,7 @@ export interface SummaryCounts {
   approved: number;
   expiring60: number;
   expiring30: number;
+  overdue: number;
   underReview: number;
   preparation: number;
 }
@@ -51,6 +53,14 @@ export function SummaryCards({ counts }: SummaryCardsProps) {
       label: t.summary.expiring30,
       count: counts.expiring30,
       icon: AlertTriangle,
+      iconBg: 'bg-orange-50',
+      iconColor: 'text-orange-600',
+    },
+    {
+      key: 'overdue',
+      label: t.summary.overdue,
+      count: counts.overdue,
+      icon: AlertOctagon,
       iconBg: 'bg-red-50',
       iconColor: 'text-red-600',
     },
@@ -75,7 +85,7 @@ export function SummaryCards({ counts }: SummaryCardsProps) {
   return (
     <section
       aria-label={t.summary.ariaLabel}
-      className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5"
+      className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6"
     >
       {cards.map((card) => {
         const Icon = card.icon;

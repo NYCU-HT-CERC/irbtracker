@@ -47,10 +47,6 @@ import {
   sanitizePIProfile,
 } from '../utils/irbHelpers';
 
-export const WORKSPACE_SCOPES = [
-  'https://www.googleapis.com/auth/drive.file',
-];
-
 export const SYNTHETIC_USERNAME_DOMAIN = 'users.irb-tracker.local';
 export const BOOTSTRAP_ADMIN_EMAIL = 'chen.winkhaing@gmail.com';
 const SECONDARY_PROVISIONER_APP_NAME = 'admin-user-provisioner';
@@ -113,37 +109,6 @@ export function resolveAuthEmailFromIdentifier(rawIdentifier: string): {
     authEmail: `${cleaned}@${SYNTHETIC_USERNAME_DOMAIN}`,
     displayUsername: cleaned,
     isRealEmail: false,
-  };
-}
-
-// In-memory OAuth access token cache only (never persisted to localStorage/sessionStorage)
-let cachedWorkspaceAccessToken: string | null = null;
-const tokenListeners = new Set<(token: string | null) => void>();
-
-function notifyWorkspaceTokenChange() {
-  for (const listener of tokenListeners) {
-    listener(cachedWorkspaceAccessToken);
-  }
-}
-
-export function getWorkspaceAccessToken(): string | null {
-  return cachedWorkspaceAccessToken;
-}
-
-export function clearWorkspaceAccessToken(): void {
-  if (cachedWorkspaceAccessToken !== null) {
-    cachedWorkspaceAccessToken = null;
-    notifyWorkspaceTokenChange();
-  }
-}
-
-export function subscribeWorkspaceToken(
-  listener: (token: string | null) => void
-): () => void {
-  tokenListeners.add(listener);
-  listener(cachedWorkspaceAccessToken);
-  return () => {
-    tokenListeners.delete(listener);
   };
 }
 
@@ -299,12 +264,7 @@ export function mapAuthError(err: unknown): { message: string; code?: string } {
 
 // --- PI Authentication (Google Sign-In + Username/Password) ---
 export function subscribePIAuth(callback: (user: User | null) => void) {
-  return onAuthStateChanged(piAuth, (user) => {
-    if (!user) {
-      clearWorkspaceAccessToken();
-    }
-    callback(user);
-  });
+  return onAuthStateChanged(piAuth, callback);
 }
 
 export async function loginPIWithGoogleAccount(): Promise<User> {
@@ -359,36 +319,7 @@ export async function requestPIPasswordReset(identifier: string): Promise<void> 
   await sendPasswordResetEmail(piAuth, authEmail);
 }
 
-/**
- * Optional Google Drive backup authorization (only invoked if the PI explicitly connects Google Drive backup).
- */
-export async function refreshWorkspaceAccessToken(): Promise<{
-  user: User;
-  accessToken: string;
-}> {
-  const currentEmail =
-    piAuth.currentUser?.email && !isSyntheticAuthEmail(piAuth.currentUser.email)
-      ? piAuth.currentUser.email
-      : null;
-  const provider = new GoogleAuthProvider();
-  WORKSPACE_SCOPES.forEach((scope) => provider.addScope(scope));
-  if (currentEmail) {
-    provider.setCustomParameters({ login_hint: currentEmail });
-  } else {
-    provider.setCustomParameters({ prompt: 'select_account' });
-  }
-  const credentialResult = await signInWithPopup(piAuth, provider);
-  const oauthCredential = GoogleAuthProvider.credentialFromResult(credentialResult);
-  if (!oauthCredential?.accessToken) {
-    throw new Error('Could not authorize Google Drive backup. Please try again.');
-  }
-  cachedWorkspaceAccessToken = oauthCredential.accessToken;
-  notifyWorkspaceTokenChange();
-  return { user: credentialResult.user, accessToken: cachedWorkspaceAccessToken };
-}
-
 export async function logoutPIAccount(): Promise<void> {
-  clearWorkspaceAccessToken();
   await signOut(piAuth);
 }
 

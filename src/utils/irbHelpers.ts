@@ -44,6 +44,7 @@ export const DEFAULT_IRB_STATUSES = [
   'Under Review',
   'Amending',
   'Preparation',
+  'Withdrawal',
 ] as const;
 
 const STATUS_ZH_MAP: Record<string, string> = {
@@ -51,6 +52,7 @@ const STATUS_ZH_MAP: Record<string, string> = {
   'Under Review': '審查中',
   Amending: '修正中',
   Preparation: '準備送審',
+  Withdrawal: '撤案',
 };
 
 const STATUS_EXACT_MAP: Record<string, string> = {
@@ -69,6 +71,10 @@ const STATUS_EXACT_MAP: Record<string, string> = {
   preparation: 'Preparation',
   'in preparation': 'Preparation',
   準備送審: 'Preparation',
+  withdrawal: 'Withdrawal',
+  withdrawn: 'Withdrawal',
+  撤案: 'Withdrawal',
+  撤回: 'Withdrawal',
 };
 
 export function normalizeIRBStatus(raw: unknown): string {
@@ -424,6 +430,7 @@ export function sortProjectsByExpiration(
     'Under Review': 1,
     Amending: 2,
     Preparation: 3,
+    Withdrawal: 4,
   };
 
   return [...projects].sort((a, b) => {
@@ -443,7 +450,7 @@ export function sortProjectsByExpiration(
     if (!aDate && bDate) return 1;
 
     const statusDiff =
-      (statusWeight[a.status] ?? 4) - (statusWeight[b.status] ?? 4);
+      (statusWeight[a.status] ?? 5) - (statusWeight[b.status] ?? 5);
     if (statusDiff !== 0) return statusDiff;
     return a.title.localeCompare(b.title);
   });
@@ -504,7 +511,7 @@ export function buildDefaultReminderEmail(
       `  計畫編號：${project.protocolCode}`,
       `  角色：${roleLabel}`,
       ...(project.professorName
-        ? [`  指導教授：${project.professorName}`]
+        ? [`  管理博士：${project.professorName}`]
         : []),
       `  IRB 有效期限：${formattedExp}${timingNote}`,
       '',
@@ -865,3 +872,28 @@ export function savePIProfileToLocalStorage(profile: PIConsentProfile | null): v
     console.error('Failed to persist PI profile to localStorage:', err);
   }
 }
+
+const SINGLE_EMAIL_REGEX = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
+
+export function parseAndValidateEmailList(raw: string): string[] {
+  if (/[\r\n]/.test(raw)) {
+    throw new Error('CC field contains invalid line breaks.');
+  }
+  const parts = raw
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+  if (parts.length > 20) {
+    throw new Error('Please enter 20 or fewer CC email addresses.');
+  }
+
+  for (const email of parts) {
+    if (email.length > 254 || !SINGLE_EMAIL_REGEX.test(email)) {
+      throw new Error(`Invalid CC email address: ${email}`);
+    }
+  }
+
+  return parts;
+}
+

@@ -1,6 +1,6 @@
 # IRB Project Overview
 
-A bilingual (**English** / **繁體中文（台灣）**) Principal Investigator (PI) dashboard for tracking Institutional Review Board (IRB) protocols, approval and expiration timelines, and multi-stage renewal reminders—with per-PI isolated cloud storage, CSV import/export, and optional Google Drive JSON backup.
+A bilingual (**English** / **繁體中文（台灣）**) Principal Investigator (PI) dashboard for tracking Institutional Review Board (IRB) protocols, approval and expiration timelines, and multi-stage renewal reminders—with per-PI isolated cloud storage and CSV import/export backup.
 
 **Live App:** [https://irb-tracker.ai.studio/](https://irb-tracker.ai.studio/)
 
@@ -23,8 +23,7 @@ A bilingual (**English** / **繁體中文（台灣）**) Principal Investigator 
 - **Bilingual UI (EN / 繁體中文)**
   - Switch seamlessly between English and Taiwanese Traditional Chinese (`zh-TW`), including localized dates, UI copy, and email templates.
 - **Backup & Data Portability**
-  - **CSV Export / Import**: Export all protocols to a 19-column spreadsheet-ready CSV (UTF-8 with BOM and formula-injection sanitization), download an empty template, or import/merge existing CSVs.
-  - **Optional Google Drive Backup**: Connect Google Drive (`drive.file` scope) to save or restore a JSON backup file in your own Drive.
+  - **CSV Export / Import**: Export all protocols to a spreadsheet-ready CSV (UTF-8 with BOM and formula-injection sanitization), download an empty template, or import/merge existing CSVs.
 
 ---
 
@@ -36,7 +35,7 @@ A bilingual (**English** / **繁體中文（台灣）**) Principal Investigator 
 | Build Tool | Vite 8 |
 | Styling & Icons | Tailwind CSS v4, Lucide React |
 | Auth & Database | Firebase SDK v13 (Firebase Auth + Cloud Firestore) |
-| Backup & Export | Browser-native CSV parser/exporter, Google Drive REST API (optional) |
+| Backup & Export | Browser-native CSV parser/exporter |
 
 ---
 
@@ -57,7 +56,7 @@ A bilingual (**English** / **繁體中文（台灣）**) Principal Investigator 
     │   ├── ProjectTable.tsx       # IRB table with 5-step horizontal reminder strip
     │   ├── ProjectFormModal.tsx   # Create/edit protocol & manual reminder overrides
     │   ├── ReminderEmailModal.tsx # Bilingual reminder email composer & sent logger
-    │   ├── SyncBackupModal.tsx    # Google Drive JSON backup & CSV import/export
+    │   ├── SyncBackupModal.tsx    # CSV import/export & workspace data management
     │   ├── PIConsentView.tsx      # Edit PI profile & review active consent
     │   ├── LanguageSwitcher.tsx   # EN / 繁體中文 switcher
     │   └── ErrorBoundary.tsx
@@ -65,8 +64,7 @@ A bilingual (**English** / **繁體中文（台灣）**) Principal Investigator 
     │   ├── LanguageContext.tsx
     │   └── translations.ts        # English & Taiwan Traditional Chinese dictionaries
     ├── services/
-    │   ├── firebaseClient.ts      # Firebase Auth & per-PI Firestore CRUD
-    │   └── googleWorkspace.ts     # Optional Google Drive backup helpers
+    │   └── firebaseClient.ts      # Firebase Auth & per-PI Firestore CRUD
     ├── types/
     │   └── irb.ts                 # TypeScript domain models
     └── utils/

@@ -251,9 +251,6 @@ export function AdminUserModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="admin-users-modal-title"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
     >
       <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
         {/* Header */}

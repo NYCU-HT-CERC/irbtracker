@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  CheckCircle2,
-  Cloud,
   Download,
+  FileSpreadsheet,
   Loader2,
   LogOut,
   Plus,
@@ -31,6 +30,7 @@ import {
   formatProjectCategory,
   formatShortTimestamp,
   generateNextProtocolCode,
+  getDaysRemaining,
   isExpiringWithinDays,
   sortProjectsByExpiration,
 } from './utils/irbHelpers';
@@ -53,12 +53,9 @@ import {
   fetchPICustomCategories,
   fetchPICustomStatuses,
   fetchPIProfileDoc,
-  isSyntheticAuthEmail,
   logoutPIAccount,
-  refreshWorkspaceAccessToken,
   subscribePIAuth,
   subscribeToPIProjects,
-  subscribeWorkspaceToken,
   updatePIProfileDoc,
   updatePIProjectDoc,
   updatePIProjectRemindersDoc,
@@ -110,10 +107,6 @@ export default function App() {
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [adminModalOpen, setAdminModalOpen] = useState(false);
-
-  // Unified Google Workspace access token state (populated automatically on PI Google Sign-In)
-  const [hasWorkspaceToken, setHasWorkspaceToken] = useState(false);
-  const [isRefreshingWorkspace, setIsRefreshingWorkspace] = useState(false);
 
   // Toasts
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -259,36 +252,6 @@ export default function App() {
     };
   }, [piUser, piProfile?.consented]);
 
-  // 4. Track in-memory Gmail & Google Drive access token from the PI's single Google Sign-In
-  useEffect(() => {
-    const unsubscribe = subscribeWorkspaceToken((token) => {
-      setHasWorkspaceToken(Boolean(token));
-    });
-    return () => unsubscribe();
-  }, []);
-
-  const isGoogleConnected = Boolean(piUser && hasWorkspaceToken);
-
-  const handleRefreshWorkspaceAccess = async () => {
-    setIsRefreshingWorkspace(true);
-    try {
-      const result = await refreshWorkspaceAccessToken();
-      pushToast(
-        'success',
-        t.toasts.driveConnected,
-        t.toasts.driveConnectedDesc(
-          result.user.email || result.user.displayName || 'Google'
-        )
-      );
-    } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : t.toasts.tryAgain;
-      pushToast('error', t.toasts.driveConnectFailed, msg);
-    } finally {
-      setIsRefreshingWorkspace(false);
-    }
-  };
-
   const handlePISignOut = async (forNewRegistration = false) => {
     try {
       await logoutPIAccount();
@@ -342,15 +305,21 @@ export default function App() {
     }
   };
 
-  // Summary KPI Counts (includes both Expiring < 60 Days and Expiring < 30 Days)
+  // Summary KPI Counts (includes Expiring < 60 Days, Expiring < 30 Days, and Overdue)
   const summaryCounts: SummaryCounts = useMemo(() => {
     let approved = 0;
     let expiring60 = 0;
     let expiring30 = 0;
+    let overdue = 0;
     let underReview = 0;
     let preparation = 0;
 
     for (const p of projects) {
+      const daysRemaining = getDaysRemaining(p.expirationDate);
+      if (daysRemaining !== null && daysRemaining < 0) {
+        overdue++;
+      }
+
       if (p.status === 'Approved / Active') {
         approved++;
         if (isExpiringWithinDays(p, 60)) expiring60++;
@@ -362,7 +331,7 @@ export default function App() {
       }
     }
 
-    return { approved, expiring60, expiring30, underReview, preparation };
+    return { approved, expiring60, expiring30, overdue, underReview, preparation };
   }, [projects]);
 
   // Unique Responsible People for filtering & form lookup
@@ -444,6 +413,7 @@ export default function App() {
       'Under Review',
       'Amending',
       'Approved / Active',
+      'Withdrawal',
     ];
     const extras = availableStatuses.filter(
       (st) => !preferredBuiltInOrder.includes(st)
@@ -747,23 +717,10 @@ export default function App() {
             <button
               type="button"
               onClick={() => setSyncModalOpen(true)}
-              className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
-                isGoogleConnected
-                  ? 'border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-50/70'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-              }`}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap"
             >
-              {isGoogleConnected ? (
-                <>
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-                  <span>{t.header.driveConnected}</span>
-                </>
-              ) : (
-                <>
-                  <Cloud className="h-4 w-4 text-slate-500" aria-hidden="true" />
-                  <span>{t.header.backupAndCsv}</span>
-                </>
-              )}
+              <FileSpreadsheet className="h-4 w-4 text-slate-500" aria-hidden="true" />
+              <span>{t.header.backupAndCsv}</span>
             </button>
 
             <button
@@ -1045,20 +1002,10 @@ export default function App() {
         onNotify={pushToast}
       />
 
-      {/* Google Drive Sync & CSV Backup Modal */}
+      {/* CSV Backup & Workspace Data Modal */}
       <SyncBackupModal
         isOpen={syncModalOpen}
         projects={projects}
-        piProfile={piProfile}
-        isGoogleConnected={isGoogleConnected}
-        googleUserName={piUser.displayName ?? piProfile.piName}
-        googleEmail={
-          piUser.email && !isSyntheticAuthEmail(piUser.email)
-            ? piUser.email
-            : piProfile.piEmail || null
-        }
-        isSigningIn={isRefreshingWorkspace}
-        onGoogleSignIn={handleRefreshWorkspaceAccess}
         onReplaceProjects={handleReplaceProjects}
         onMergeProjects={handleMergeCsvProjects}
         onRestoreSampleData={async () => {

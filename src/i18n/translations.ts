@@ -98,7 +98,6 @@ export interface Translations {
     piPrefix: string;
     registeredPrefix: string;
     adminUsers: string;
-    driveConnected: string;
     backupAndCsv: string;
     newProject: string;
     signOut: string;
@@ -111,6 +110,7 @@ export interface Translations {
     activeApproved: string;
     expiring60: string;
     expiring30: string;
+    overdue: string;
     underReview: string;
     inPreparation: string;
   };
@@ -283,27 +283,6 @@ export interface Translations {
   syncModal: {
     title: string;
     subtitle: string;
-    driveSectionTitle: string;
-    connectDriveTitle: (filename: string) => string;
-    connectDriveDesc: string;
-    connectDriveBtn: string;
-    connecting: string;
-    connectedAs: string;
-    refresh: string;
-    checkingDrive: (filename: string) => string;
-    driveBackupFound: string;
-    lastUpdated: (time: string) => string;
-    noDriveBackupPrefix: string;
-    noDriveBackupSuffix: string;
-    overwriteDriveTitle: (filename: string) => string;
-    createDriveTitle: (filename: string) => string;
-    saveDriveDesc: (count: number) => string;
-    confirmSaveDrive: string;
-    loadDriveTitle: string;
-    loadDriveDesc: (filename: string, time: string, count: number) => string;
-    confirmLoadDrive: string;
-    saveToDrive: string;
-    loadFromDrive: string;
     csvSectionTitle: string;
     csvSectionDesc: string;
     exportCsv: (count: number) => string;
@@ -321,16 +300,16 @@ export interface Translations {
     workspaceSectionDesc: (count: number) => string;
     clearAllConfirmTitle: (count: number) => string;
     clearAllConfirmDesc: string;
+    clearAllPhraseLabel: string;
+    clearAllPhraseHint: string;
+    clearAllPhrasePlaceholder: string;
+    clearAllPhraseError: string;
     confirmClearAll: string;
     restoreSamplesTitle: string;
     restoreSamplesDesc: string;
     confirmLoadExamples: string;
     loadSampleProtocols: string;
     clearAllData: string;
-    toastSavedDrive: string;
-    toastSavedDriveDesc: (count: number, filename: string) => string;
-    toastLoadedDrive: string;
-    toastLoadedDriveDesc: (count: number, filename: string) => string;
     toastCsvDownloaded: string;
     toastCsvTooLarge: string;
     toastCsvTooLargeDesc: string;
@@ -371,9 +350,6 @@ export interface Translations {
   toasts: {
     syncProjectsError: string;
     syncProjectsErrorDesc: string;
-    driveConnected: string;
-    driveConnectedDesc: (account: string) => string;
-    driveConnectFailed: string;
     readyRegisterAnother: string;
     signedOut: string;
     signedOutDesc: string;
@@ -464,6 +440,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       'Under Review': 'Under Review',
       Amending: 'Amending',
       Preparation: 'Preparation',
+      Withdrawal: 'Withdrawal',
     },
     roleLabels: {
       PI: 'PI',
@@ -519,8 +496,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       step3Title: '3. Private Hub',
       step3Sub: 'Only you see yours',
       badgeIsolated: 'Isolated per PI',
-      badgeAlerts: '6M–1M & 4W–1W Alerts',
-      badgeBackup: 'Drive & CSV Backup',
+      badgeAlerts: 'Period Alerts',
+      badgeBackup: 'CSV Export & Import',
       signInWithGoogle: 'Continue with Google',
       openingGoogle: 'Opening Google Sign-In...',
       dividerOrPassword: 'Or sign in / register with username & password',
@@ -587,7 +564,6 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       piPrefix: 'PI:',
       registeredPrefix: 'Today',
       adminUsers: 'Manage PIs',
-      driveConnected: 'Drive Connected',
       backupAndCsv: 'Backup & CSV',
       newProject: 'New IRB Project',
       signOut: 'Sign Out',
@@ -599,6 +575,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       activeApproved: 'Active / Approved',
       expiring60: 'Expiring < 60 Days',
       expiring30: 'Expiring < 30 Days',
+      overdue: 'Overdue',
       underReview: 'Under Review',
       inPreparation: 'In Preparation',
     },
@@ -661,7 +638,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       piProfileConsent: 'PI Profile & Consent',
       emptyCsvTemplate: 'Empty CSV Template',
       exportCsv: 'Export CSV',
-      driveAndImportBackup: 'Google Drive & Import Backup',
+      driveAndImportBackup: 'CSV Backup & Import',
     },
 
     projectForm: {
@@ -777,33 +754,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     },
 
     syncModal: {
-      title: 'Google Drive Backup & CSV Export',
+      title: 'CSV Backup & Workspace Data',
       subtitle:
-        'Your IRB protocols are saved automatically to your private PI workspace. Back up to Google Drive or export/import CSV files anytime.',
-      driveSectionTitle: 'Google Drive Backup (Optional)',
-      connectDriveTitle: (filename) => `Connect Google Drive to back up ${filename}`,
-      connectDriveDesc:
-        'Your projects already save automatically to your private workspace, and CSV Export/Import works without extra permissions. Connect Drive if you also want a JSON copy in your Google Drive.',
-      connectDriveBtn: 'Connect Google Drive',
-      connecting: 'Connecting...',
-      connectedAs: 'Connected as',
-      refresh: 'Refresh',
-      checkingDrive: (filename) => `Checking Google Drive for ${filename}...`,
-      driveBackupFound: 'Drive backup found:',
-      lastUpdated: (time) => `Last updated ${time}`,
-      noDriveBackupPrefix: 'No backup file (',
-      noDriveBackupSuffix: ') in Google Drive yet.',
-      overwriteDriveTitle: (filename) => `Overwrite "${filename}" in Google Drive?`,
-      createDriveTitle: (filename) => `Create "${filename}" in Google Drive?`,
-      saveDriveDesc: (count) =>
-        `This will upload all ${count} IRB project(s) to your Google Drive backup file.`,
-      confirmSaveDrive: 'Confirm Save to Drive',
-      loadDriveTitle: 'Replace workspace records with Google Drive backup?',
-      loadDriveDesc: (filename, time, count) =>
-        `Loading ${filename} (saved ${time}) will replace your current ${count} project(s).`,
-      confirmLoadDrive: 'Confirm Load from Drive',
-      saveToDrive: 'Save to Google Drive',
-      loadFromDrive: 'Load from Google Drive',
+        'Your IRB protocols are saved automatically to your private PI workspace. Export or import spreadsheet-ready CSV backups anytime.',
       csvSectionTitle: 'CSV Export & Import Backup',
       csvSectionDesc:
         'Download all protocols, categories, expiration dates, and monthly (6M–1M) / weekly (4W–1W) reminder statuses as a spreadsheet-ready CSV file, or import a CSV backup.',
@@ -824,7 +777,13 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       clearAllConfirmTitle: (count) =>
         `Clear all ${count} IRB project(s) from your workspace?`,
       clearAllConfirmDesc:
-        'Consider exporting a CSV or saving to Google Drive first.',
+        'Consider exporting a CSV backup first.',
+      clearAllPhraseLabel: 'Administrator Authorization Phrase',
+      clearAllPhraseHint:
+        'Clearing all data requires administrator approval. Please contact the administrator to obtain the authorization phrase.',
+      clearAllPhrasePlaceholder: 'Enter authorization phrase...',
+      clearAllPhraseError:
+        'Incorrect authorization phrase. Please contact the administrator for approval.',
       confirmClearAll: 'Confirm Clear All',
       restoreSamplesTitle: 'Load default example IRB projects?',
       restoreSamplesDesc:
@@ -832,12 +791,6 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       confirmLoadExamples: 'Confirm Load Examples',
       loadSampleProtocols: 'Load Sample Protocols',
       clearAllData: 'Clear All Data',
-      toastSavedDrive: 'Saved to Google Drive',
-      toastSavedDriveDesc: (count, filename) =>
-        `${count} IRB project(s) backed up to ${filename}.`,
-      toastLoadedDrive: 'Loaded from Google Drive',
-      toastLoadedDriveDesc: (count, filename) =>
-        `Restored ${count} IRB project(s) from ${filename}.`,
       toastCsvDownloaded: 'CSV backup downloaded',
       toastCsvTooLarge: 'CSV file is too large',
       toastCsvTooLargeDesc: 'Please select a CSV file smaller than 5 MB.',
@@ -852,7 +805,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         { column: 'protocolCode', required: false, format: 'e.g. PRJ-0001 (auto-generated if blank)' },
         { column: 'title', required: true, format: 'Project name / study title' },
         { column: 'projectCategory', required: false, format: '觀察性研究 | 新醫療器材 | 其他 (or custom)' },
-        { column: 'status', required: false, format: 'Approved / Active | Under Review | Amending | Preparation (or custom)' },
+        { column: 'status', required: false, format: 'Approved / Active | Under Review | Amending | Preparation | Withdrawal (or custom)' },
         { column: 'piRole', required: false, format: 'PI | Co-PI' },
         { column: 'responsibleName', required: false, format: 'Assistant name' },
         { column: 'responsibleEmail', required: false, format: 'Assistant email for 6M–1M and 4W–1W reminders' },
@@ -887,7 +840,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         'I consent to tracking advance monthly (6M–1M) and weekly (4W–1W) renewal milestones and preparing reminder emails for study assistants.',
       consent3Title: '3. Private Cloud Storage, Backup & Non-PHI Boundary',
       consent3Body:
-        'I understand that records are stored privately under my PI account (and backed up to Google Drive or exported to CSV at my request), and I will not enter identifiable participant or patient health information (PHI) into this administrative tracker.',
+        'I understand that records are stored privately under my PI account (and exported to CSV at my request), and I will not enter identifiable participant or patient health information (PHI) into this administrative tracker.',
       saveRegistration: 'Save Registration',
       confirmEnable: 'Confirm Consent & Enable IRB Tracking',
       errPiName: 'Please enter the Principal Investigator name.',
@@ -899,9 +852,6 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     toasts: {
       syncProjectsError: 'Could not sync IRB projects',
       syncProjectsErrorDesc: 'Please verify your connection and try refreshing.',
-      driveConnected: 'Google Drive connected',
-      driveConnectedDesc: (account) => `Drive backup active for ${account}.`,
-      driveConnectFailed: 'Google Drive connection unsuccessful',
       readyRegisterAnother: 'Ready to register another PI',
       signedOut: 'Signed out',
       signedOutDesc:
@@ -996,6 +946,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       'Under Review': '審查中',
       Amending: '修正中',
       Preparation: '準備送審',
+      Withdrawal: '撤案',
     },
     roleLabels: {
       PI: '計畫主持人 (PI)',
@@ -1051,8 +1002,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       step3Title: '3. 專屬工作區',
       step3Sub: '僅限本人檢視',
       badgeIsolated: '各主持人資料獨立隔離',
-      badgeAlerts: '6～1 個月＆4～1 週提醒',
-      badgeBackup: 'Google 雲端硬碟與 CSV 備份',
+      badgeAlerts: '定期提醒',
+      badgeBackup: 'CSV 匯出與匯入備份',
       signInWithGoogle: '使用 Google 帳號繼續',
       openingGoogle: '正在開啟 Google 登入視窗...',
       dividerOrPassword: '或使用帳號密碼登入／註冊',
@@ -1115,7 +1066,6 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       piPrefix: '計畫主持人：',
       registeredPrefix: '今日日期',
       adminUsers: '管理帳號',
-      driveConnected: '雲端硬碟已連結',
       backupAndCsv: '備份與 CSV',
       newProject: '新增 IRB 計畫',
       signOut: '登出',
@@ -1127,6 +1077,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       activeApproved: '已核准／執行中',
       expiring60: '60 天內到期',
       expiring30: '30 天內到期',
+      overdue: '已逾期',
       underReview: '審查中',
       inPreparation: '準備送審',
     },
@@ -1141,7 +1092,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       filterByRoleAria: '依角色篩選',
       filterByResponsibleAria: '依助理篩選',
       filterByCategoryAria: '依計畫類別篩選',
-      searchPlaceholder: '搜尋計畫名稱、編號、類別、助理或指導教授...',
+      searchPlaceholder: '搜尋計畫名稱、編號、類別、助理或管理博士...',
       searchAria: '搜尋 IRB 計畫',
     },
 
@@ -1150,7 +1101,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       colCategory: '計畫類別',
       colStatus: '狀態',
       colResponsible: '助理',
-      colProfessor: '指導教授',
+      colProfessor: '管理博士',
       colPiRole: '角色',
       colExpiration: '到期日',
       colReminders: '續審提醒',
@@ -1189,7 +1140,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       piProfileConsent: '主持人資料與同意書',
       emptyCsvTemplate: '下載空白 CSV 範本',
       exportCsv: '匯出 CSV',
-      driveAndImportBackup: '雲端硬碟與匯入備份',
+      driveAndImportBackup: 'CSV 備份與匯入',
     },
 
     projectForm: {
@@ -1227,9 +1178,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       responsiblePlaceholder: '例如：林小華',
       autoFillFromEmail: '依信箱自動帶入姓名',
       responsibleEmail: '助理電子信箱（提醒收件用）',
-      professorName: '指導教授姓名',
-      professorPlaceholder: '例如：陳大明 教授',
-      professorEmail: '指導教授電子信箱',
+      professorName: '管理博士姓名',
+      professorPlaceholder: '例如：陳大明 博士',
+      professorEmail: '管理博士電子信箱',
       professorEmailPlaceholder: 'prof.chen@university.edu.tw',
       expirationDate: '有效期限（到期日）',
       approvalDate: '核准／送審日期',
@@ -1250,7 +1201,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       errTitleRequired: '請輸入計畫名稱。',
       errResponsibleRequired: '請輸入助理姓名。',
       errInvalidRespEmail: '請輸入有效的助理電子信箱。',
-      errInvalidProfEmail: '請輸入有效的指導教授電子信箱。',
+      errInvalidProfEmail: '請輸入有效的管理博士電子信箱。',
       errExpirationRequired:
         '「已核准／執行中」的計畫必須填寫到期日，才能計算 6～1 個月與 4～1 週續審提醒。',
     },
@@ -1298,35 +1249,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     },
 
     syncModal: {
-      title: 'Google 雲端硬碟備份與 CSV 匯出／匯入',
+      title: 'CSV 備份與工作區資料',
       subtitle:
-        '您的 IRB 計畫已自動儲存在個人專屬雲端工作區，亦可隨時備份至 Google 雲端硬碟或匯出／匯入 CSV 檔案。',
-      driveSectionTitle: 'Google 雲端硬碟備份（選用）',
-      connectDriveTitle: (filename) => `連結 Google 雲端硬碟以備份 ${filename}`,
-      connectDriveDesc:
-        '您的計畫已自動儲存在專屬工作區，且 CSV 匯出／匯入不需額外權限即可使用。若希望同步保留一份 JSON 備份檔至 Google 雲端硬碟，請點擊連結。',
-      connectDriveBtn: '連結 Google 雲端硬碟',
-      connecting: '連結中...',
-      connectedAs: '已連結帳號：',
-      refresh: '重新整理',
-      checkingDrive: (filename) => `正在檢查 Google 雲端硬碟中的 ${filename}...`,
-      driveBackupFound: '找到雲端備份檔：',
-      lastUpdated: (time) => `最後更新：${time}`,
-      noDriveBackupPrefix: 'Google 雲端硬碟中尚無備份檔（',
-      noDriveBackupSuffix: '）。',
-      overwriteDriveTitle: (filename) =>
-        `確定要覆蓋 Google 雲端硬碟中的「${filename}」？`,
-      createDriveTitle: (filename) =>
-        `確定要在 Google 雲端硬碟建立「${filename}」？`,
-      saveDriveDesc: (count) =>
-        `此操作會將目前共 ${count} 筆 IRB 計畫上傳至您的 Google 雲端硬碟備份檔。`,
-      confirmSaveDrive: '確認儲存至雲端硬碟',
-      loadDriveTitle: '確定以 Google 雲端硬碟備份取代目前工作區資料？',
-      loadDriveDesc: (filename, time, count) =>
-        `載入 ${filename}（備份於 ${time}）將會取代目前工作區中的 ${count} 筆計畫。`,
-      confirmLoadDrive: '確認從雲端硬碟載入',
-      saveToDrive: '儲存至 Google 雲端硬碟',
-      loadFromDrive: '從 Google 雲端硬碟載入',
+        '您的 IRB 計畫已自動儲存在個人專屬雲端工作區，亦可隨時匯出或匯入 CSV 備份檔案。',
       csvSectionTitle: 'CSV 匯出與匯入備份',
       csvSectionDesc:
         '可將所有計畫名稱、計畫類別、到期日及 6～1 個月／4～1 週提醒狀態匯出為 Excel／Google 試算表相容的 CSV 檔案，或匯入既有 CSV 備份。',
@@ -1346,7 +1271,13 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         `目前您的主持人帳號下共儲存 ${count} 筆獨立隔離之 IRB 計畫，其他主持人無法檢視。`,
       clearAllConfirmTitle: (count) =>
         `確定要清空工作區中的全部 ${count} 筆 IRB 計畫？`,
-      clearAllConfirmDesc: '建議在清空前先匯出 CSV 或儲存至 Google 雲端硬碟備份。',
+      clearAllConfirmDesc: '建議在清空前先匯出 CSV 備份。',
+      clearAllPhraseLabel: '管理員授權密語',
+      clearAllPhraseHint:
+        '清空所有資料需經管理員核准。若您沒有授權密語，請先聯繫管理員申請。',
+      clearAllPhrasePlaceholder: '請輸入管理員授權密語...',
+      clearAllPhraseError:
+        '授權密語錯誤，請聯繫管理員取得核准後再試。',
       confirmClearAll: '確認全部清空',
       restoreSamplesTitle: '載入 6 筆預設範例 IRB 計畫？',
       restoreSamplesDesc:
@@ -1354,12 +1285,6 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       confirmLoadExamples: '確認載入範例',
       loadSampleProtocols: '載入範例計畫',
       clearAllData: '清空所有資料',
-      toastSavedDrive: '已儲存至 Google 雲端硬碟',
-      toastSavedDriveDesc: (count, filename) =>
-        `已將 ${count} 筆 IRB 計畫備份至 ${filename}。`,
-      toastLoadedDrive: '已從 Google 雲端硬碟載入',
-      toastLoadedDriveDesc: (count, filename) =>
-        `已從 ${filename} 還原 ${count} 筆 IRB 計畫。`,
       toastCsvDownloaded: '已下載 CSV 備份檔',
       toastCsvTooLarge: 'CSV 檔案過大',
       toastCsvTooLargeDesc: '請選擇小於 5 MB 的 CSV 檔案。',
@@ -1373,12 +1298,12 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         { column: 'protocolCode', required: false, format: '例如 PRJ-0001（留空將自動產生）' },
         { column: 'title', required: true, format: '研究計畫名稱' },
         { column: 'projectCategory', required: false, format: '觀察性研究 | 新醫療器材 | 其他（或自訂類別）' },
-        { column: 'status', required: false, format: 'Approved / Active | Under Review | Amending | Preparation（或自訂狀態）' },
+        { column: 'status', required: false, format: 'Approved / Active | Under Review | Amending | Preparation | Withdrawal（或自訂狀態）' },
         { column: 'piRole', required: false, format: 'PI | Co-PI' },
         { column: 'responsibleName', required: false, format: '助理姓名' },
         { column: 'responsibleEmail', required: false, format: '6～1 個月／4～1 週續審提醒信箱' },
-        { column: 'professorName', required: false, format: '指導教授姓名（選填）' },
-        { column: 'professorEmail', required: false, format: '指導教授電子信箱（選填）' },
+        { column: 'professorName', required: false, format: '管理博士姓名（選填）' },
+        { column: 'professorEmail', required: false, format: '管理博士電子信箱（選填）' },
         { column: 'expirationDate', required: false, format: 'YYYY-MM-DD（尚未核准可留空）' },
         { column: 'approvalDate', required: false, format: 'YYYY-MM-DD（選填）' },
         { column: 'notes', required: false, format: 'IRB 審查決議或續審備註' },
@@ -1408,7 +1333,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         '本人同意系統依有效期限追蹤 6～1 個月及 4～1 週續審節點，並協助擬定提醒信件予助理。',
       consent3Title: '3. 專屬雲端儲存、備份與非個人病歷資訊聲明',
       consent3Body:
-        '本人瞭解所有紀錄均獨立儲存於個人專屬帳號中（僅於本人操作時備份至 Google 雲端硬碟或匯出 CSV），且不會於本行政管理系統輸入任何可辨識之受試者或病人隱私資訊（PHI）。',
+        '本人瞭解所有紀錄均獨立儲存於個人專屬帳號中（僅於本人操作時匯出 CSV），且不會於本行政管理系統輸入任何可辨識之受試者或病人隱私資訊（PHI）。',
       saveRegistration: '儲存資料',
       confirmEnable: '確認同意並啟用 IRB 追蹤',
       errPiName: '請輸入計畫主持人姓名。',
@@ -1419,9 +1344,6 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     toasts: {
       syncProjectsError: '無法同步 IRB 計畫清單',
       syncProjectsErrorDesc: '請確認網路連線後重新整理頁面。',
-      driveConnected: 'Google 雲端硬碟已連結',
-      driveConnectedDesc: (account) => `已為 ${account} 啟用雲端硬碟備份。`,
-      driveConnectFailed: 'Google 雲端硬碟連結未完成',
       readyRegisterAnother: '已登出，可註冊另一位主持人',
       signedOut: '已登出',
       signedOutDesc: '請使用其他 Google 帳號登入，即可開啟或註冊獨立工作區。',

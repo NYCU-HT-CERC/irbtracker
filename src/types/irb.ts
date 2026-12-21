@@ -2,7 +2,8 @@ export type BuiltInIRBStatus =
   | 'Approved / Active'
   | 'Under Review'
   | 'Amending'
-  | 'Preparation';
+  | 'Preparation'
+  | 'Withdrawal';
 
 export type IRBStatus = string;
 
@@ -64,13 +65,6 @@ export type SummaryFilter =
 export type PIRoleFilter = 'all' | 'PI' | 'Co-PI';
 
 export type MilestoneVisualState = 'sent' | 'due' | 'upcoming' | 'not_applicable';
-
-export interface DriveBackupMetadata {
-  fileId: string;
-  fileName: string;
-  modifiedTime: string;
-  size?: string;
-}
 
 export interface ToastMessage {
   id: string;

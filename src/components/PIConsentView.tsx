@@ -412,11 +412,8 @@ export function PIConsentView({
         className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[2px]"
         role="dialog"
         aria-modal="true"
-        onClick={onClose}
       >
-        <div className="w-full max-w-2xl" onClick={(e) => e.stopPropagation()}>
-          {cardContent}
-        </div>
+        <div className="w-full max-w-2xl">{cardContent}</div>
       </div>
     );
   }

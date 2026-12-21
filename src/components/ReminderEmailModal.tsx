@@ -15,8 +15,8 @@ import {
   buildDefaultReminderEmail,
   formatDisplayDate,
   formatShortTimestamp,
+  parseAndValidateEmailList,
 } from '../utils/irbHelpers';
-import { parseAndValidateEmailList } from '../services/googleWorkspace';
 import { useLanguage } from '../i18n/LanguageContext';
 
 interface ReminderEmailModalProps {
@@ -214,12 +214,8 @@ export function ReminderEmailModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="reminder-modal-title"
-      onClick={onClose}
     >
-      <div
-        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
         {/* Header */}
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
           <div>
