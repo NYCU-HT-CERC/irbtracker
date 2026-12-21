@@ -41,7 +41,7 @@ interface ProjectFormModalProps {
   onAddStatus?: (name: string) => Promise<string | null>;
   onDeleteStatus?: (statusId: string) => Promise<void>;
   onClose: () => void;
-  onSave: (project: IRBProject) => void;
+  onSave: (project: IRBProject) => Promise<{ ok: boolean; error?: string }> | void;
   onDelete?: (projectId: string) => void;
 }
 
@@ -94,6 +94,7 @@ export function ProjectFormModal({
     createDefaultReminders()
   );
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   useEffect(() => {
@@ -144,6 +145,7 @@ export function ProjectFormModal({
     setNewStatusInput('');
     setStatusError(null);
     setError(null);
+    setSaving(false);
     setConfirmingDelete(false);
   }, [isOpen, editingProject, suggestedCode]);
 
@@ -361,8 +363,10 @@ export function ProjectFormModal({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
+    setError(null);
     const trimmedTitle = title.trim();
     const trimmedCode = protocolCode.trim() || suggestedCode;
     const trimmedCategory = projectCategory.trim();
@@ -412,7 +416,15 @@ export function ProjectFormModal({
       updatedAt: new Date().toISOString(),
     };
 
-    onSave(savedProject);
+    setSaving(true);
+    try {
+      const res = await onSave(savedProject);
+      if (res && !res.ok && res.error) {
+        setError(res.error);
+      }
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -1031,8 +1043,10 @@ export function ProjectFormModal({
               </button>
               <button
                 type="submit"
-                className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 whitespace-nowrap"
+                disabled={saving}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 disabled:opacity-60 whitespace-nowrap"
               >
+                {saving && <Loader2 className="h-4 w-4 animate-spin" />}
                 {editingProject
                   ? t.projectForm.saveChanges
                   : t.projectForm.createProject}

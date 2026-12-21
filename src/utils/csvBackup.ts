@@ -4,7 +4,7 @@ import {
   formatLocalIsoDate,
   normalizeIRBStatus,
   normalizeProjectCategory,
-  parseLocalIsoDate,
+  parseFlexibleIsoDate,
 } from './irbHelpers';
 
 export const CSV_HEADERS = [
@@ -321,16 +321,15 @@ export function parseProjectsFromCsv(csvText: string): {
     }
 
     const rawExp = get(idxExp);
-    const validExp = rawExp && parseLocalIsoDate(rawExp) ? rawExp : null;
+    const validExp = rawExp ? parseFlexibleIsoDate(rawExp) : null;
     if (rawExp && !validExp) {
       warnings.push(
-        `Row ${i + 1} (${title}): Expiration date "${rawExp}" ignored (expected YYYY-MM-DD).`
+        `Row ${i + 1} (${title}): Expiration date "${rawExp}" ignored (expected YYYY-MM-DD or YYYY/MM/DD).`
       );
     }
 
     const rawApproval = get(idxApproval);
-    const validApproval =
-      rawApproval && parseLocalIsoDate(rawApproval) ? rawApproval : null;
+    const validApproval = rawApproval ? parseFlexibleIsoDate(rawApproval) : null;
 
     const reminders = createDefaultReminders();
     const email = get(idxRespEmail);

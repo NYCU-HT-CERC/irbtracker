@@ -22,6 +22,7 @@ import { CURRENT_CONSENT_VERSION } from '../utils/irbHelpers';
 import {
   createPIProfileDoc,
   extractDisplayUsername,
+  extractReadableFirestoreError,
   formatDisplayIdentifier,
   isSyntheticAuthEmail,
   loginPIWithGoogleAccount,
@@ -202,8 +203,8 @@ export function PIAuthPortal({
       await createPIProfileDoc(pendingProfileUser.uid, profile);
       await onAuthenticated(pendingProfileUser, profile, startWithSamples);
     } catch (err) {
-      const mapped = mapAuthError(err);
-      setError(mapped.message);
+      const readable = extractReadableFirestoreError(err);
+      setError(readable || mapAuthError(err).message);
     } finally {
       setSubmitting(false);
     }

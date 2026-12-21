@@ -118,9 +118,11 @@ export interface Translations {
   // Toolbar & Filters
   toolbar: {
     allProjects: string;
+    allStatuses: string;
     allRoles: string;
     allResponsible: string;
     allCategories: string;
+    filterByStatusAria: string;
     filterByRoleAria: string;
     filterByResponsibleAria: string;
     filterByCategoryAria: string;
@@ -583,7 +585,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     loadingPortfolio: 'Loading your private IRB portfolio...',
     header: {
       piPrefix: 'PI:',
-      registeredPrefix: 'Registered',
+      registeredPrefix: 'Today',
       adminUsers: 'Manage PIs',
       driveConnected: 'Drive Connected',
       backupAndCsv: 'Backup & CSV',
@@ -603,9 +605,11 @@ export const TRANSLATIONS: Record<Language, Translations> = {
 
     toolbar: {
       allProjects: 'All Projects',
+      allStatuses: 'All Statuses',
       allRoles: 'All Roles',
       allResponsible: 'All Assistants',
       allCategories: 'All Categories',
+      filterByStatusAria: 'Filter by status',
       filterByRoleAria: 'Filter by role',
       filterByResponsibleAria: 'Filter by assistant',
       filterByCategoryAria: 'Filter by category',
@@ -1109,7 +1113,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     loadingPortfolio: '正在載入您的 IRB 計畫清單...',
     header: {
       piPrefix: '計畫主持人：',
-      registeredPrefix: '啟用日期',
+      registeredPrefix: '今日日期',
       adminUsers: '管理帳號',
       driveConnected: '雲端硬碟已連結',
       backupAndCsv: '備份與 CSV',
@@ -1129,9 +1133,11 @@ export const TRANSLATIONS: Record<Language, Translations> = {
 
     toolbar: {
       allProjects: '全部計畫',
+      allStatuses: '全部狀態',
       allRoles: '全部角色',
       allResponsible: '全部助理',
       allCategories: '全部計畫類別',
+      filterByStatusAria: '依狀態篩選',
       filterByRoleAria: '依角色篩選',
       filterByResponsibleAria: '依助理篩選',
       filterByCategoryAria: '依計畫類別篩選',

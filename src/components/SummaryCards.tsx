@@ -5,7 +5,6 @@ import {
   Clock,
   FileText,
 } from 'lucide-react';
-import { SummaryFilter } from '../types/irb';
 import { useLanguage } from '../i18n/LanguageContext';
 
 export interface SummaryCounts {
@@ -18,25 +17,18 @@ export interface SummaryCounts {
 
 interface SummaryCardsProps {
   counts: SummaryCounts;
-  activeFilter: SummaryFilter;
-  onSelectFilter: (filter: SummaryFilter) => void;
 }
 
-export function SummaryCards({
-  counts,
-  activeFilter,
-  onSelectFilter,
-}: SummaryCardsProps) {
+export function SummaryCards({ counts }: SummaryCardsProps) {
   const { t } = useLanguage();
 
   const cards: Array<{
-    key: SummaryFilter;
+    key: string;
     label: string;
     count: number;
     icon: typeof CheckCircle2;
     iconBg: string;
     iconColor: string;
-    activeRing: string;
   }> = [
     {
       key: 'Approved / Active',
@@ -45,7 +37,6 @@ export function SummaryCards({
       icon: CheckCircle2,
       iconBg: 'bg-emerald-50',
       iconColor: 'text-emerald-600',
-      activeRing: 'border-emerald-500 ring-2 ring-emerald-500/15',
     },
     {
       key: 'expiring60',
@@ -54,7 +45,6 @@ export function SummaryCards({
       icon: CalendarClock,
       iconBg: 'bg-amber-50',
       iconColor: 'text-amber-600',
-      activeRing: 'border-amber-500 ring-2 ring-amber-500/15',
     },
     {
       key: 'expiring30',
@@ -63,7 +53,6 @@ export function SummaryCards({
       icon: AlertTriangle,
       iconBg: 'bg-red-50',
       iconColor: 'text-red-600',
-      activeRing: 'border-red-500 ring-2 ring-red-500/15',
     },
     {
       key: 'Under Review',
@@ -72,7 +61,6 @@ export function SummaryCards({
       icon: Clock,
       iconBg: 'bg-blue-50',
       iconColor: 'text-blue-600',
-      activeRing: 'border-blue-500 ring-2 ring-blue-500/15',
     },
     {
       key: 'Preparation',
@@ -81,7 +69,6 @@ export function SummaryCards({
       icon: FileText,
       iconBg: 'bg-slate-100',
       iconColor: 'text-slate-600',
-      activeRing: 'border-slate-500 ring-2 ring-slate-500/15',
     },
   ];
 
@@ -92,18 +79,10 @@ export function SummaryCards({
     >
       {cards.map((card) => {
         const Icon = card.icon;
-        const isActive = activeFilter === card.key;
         return (
-          <button
+          <div
             key={card.key}
-            type="button"
-            onClick={() => onSelectFilter(isActive ? 'all' : card.key)}
-            aria-pressed={isActive}
-            className={`group flex items-center gap-4 rounded-xl border bg-white p-4 text-left transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
-              isActive
-                ? card.activeRing
-                : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50/50'
-            }`}
+            className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-4 text-left"
           >
             <div
               className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${card.iconBg} ${card.iconColor}`}
@@ -118,7 +97,7 @@ export function SummaryCards({
                 {card.count}
               </p>
             </div>
-          </button>
+          </div>
         );
       })}
     </section>

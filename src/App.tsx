@@ -49,6 +49,7 @@ import {
   deletePICustomCategoryDoc,
   deletePICustomStatusDoc,
   deletePIProjectDoc,
+  extractReadableFirestoreError,
   fetchPICustomCategories,
   fetchPICustomStatuses,
   fetchPIProfileDoc,
@@ -123,7 +124,7 @@ export default function App() {
       setToasts((prev) => [...prev, { id, tone, title, description }]);
       window.setTimeout(() => {
         setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, 4200);
+      }, tone === 'error' ? 10000 : 4200);
     },
     []
   );
@@ -534,8 +535,10 @@ export default function App() {
   );
 
   // Per-PI Firestore CRUD Handlers
-  const handleSaveProject = async (saved: IRBProject) => {
-    if (!piUser) return;
+  const handleSaveProject = async (
+    saved: IRBProject
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (!piUser) return { ok: false, error: 'Not signed in.' };
     try {
       const exists = projects.some((p) => p.id === saved.id);
       if (exists) {
@@ -550,12 +553,11 @@ export default function App() {
         exists ? t.toasts.projectUpdated : t.toasts.projectAdded,
         `${saved.title} (${saved.protocolCode})`
       );
-    } catch {
-      pushToast(
-        'error',
-        t.toasts.projectSaveFailed,
-        t.toasts.projectSaveFailedDesc
-      );
+      return { ok: true };
+    } catch (err) {
+      const detail = extractReadableFirestoreError(err);
+      pushToast('error', t.toasts.projectSaveFailed, detail);
+      return { ok: false, error: detail };
     }
   };
 
@@ -571,8 +573,8 @@ export default function App() {
         t.toasts.projectRemoved,
         target ? `${target.title} (${target.protocolCode})` : undefined
       );
-    } catch {
-      pushToast('error', t.toasts.projectDeleteFailed);
+    } catch (err) {
+      pushToast('error', t.toasts.projectDeleteFailed, extractReadableFirestoreError(err));
     }
   };
 
@@ -595,8 +597,8 @@ export default function App() {
     };
     try {
       await updatePIProjectRemindersDoc(piUser.uid, projectId, updatedReminders);
-    } catch {
-      pushToast('error', t.toasts.reminderUpdateFailed);
+    } catch (err) {
+      pushToast('error', t.toasts.reminderUpdateFailed, extractReadableFirestoreError(err));
     }
   };
 
@@ -613,22 +615,29 @@ export default function App() {
     };
     try {
       await updatePIProjectRemindersDoc(piUser.uid, projectId, updatedReminders);
-    } catch {
-      pushToast('error', t.toasts.reminderResetFailed);
+    } catch (err) {
+      pushToast('error', t.toasts.reminderResetFailed, extractReadableFirestoreError(err));
     }
   };
 
-  const handleReplaceProjects = async (incoming: IRBProject[]) => {
-    if (!piUser) return;
+  const handleReplaceProjects = async (
+    incoming: IRBProject[]
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (!piUser) return { ok: false, error: 'Not signed in.' };
     try {
       await batchReplaceAllPIProjects(piUser.uid, projects, incoming);
-    } catch {
-      pushToast('error', t.toasts.replaceFailed);
+      return { ok: true };
+    } catch (err) {
+      const detail = extractReadableFirestoreError(err);
+      pushToast('error', t.toasts.replaceFailed, detail);
+      return { ok: false, error: detail };
     }
   };
 
-  const handleMergeCsvProjects = async (incoming: IRBProject[]) => {
-    if (!piUser) return;
+  const handleMergeCsvProjects = async (
+    incoming: IRBProject[]
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (!piUser) return { ok: false, error: 'Not signed in.' };
     try {
       await batchMergePIProjects(piUser.uid, projects, incoming);
       pushToast(
@@ -636,8 +645,11 @@ export default function App() {
         t.toasts.csvMerged,
         t.toasts.csvMergedDesc(incoming.length)
       );
-    } catch {
-      pushToast('error', t.toasts.csvMergeFailed);
+      return { ok: true };
+    } catch (err) {
+      const detail = extractReadableFirestoreError(err);
+      pushToast('error', t.toasts.csvMergeFailed, detail);
+      return { ok: false, error: detail };
     }
   };
 
@@ -714,7 +726,7 @@ export default function App() {
               {piProfile.institution ? ` · ${piProfile.institution}` : ''}
               {' · '}
               {t.header.registeredPrefix}{' '}
-              {formatShortTimestamp(piProfile.consentedAt, language)}
+              {formatShortTimestamp(new Date().toISOString(), language)}
             </p>
           </div>
 
@@ -780,37 +792,28 @@ export default function App() {
 
         {/* 5-Card Status Summary Strip */}
         <div className="mt-6">
-          <SummaryCards
-            counts={summaryCounts}
-            activeFilter={activeFilter}
-            onSelectFilter={setActiveFilter}
-          />
+          <SummaryCards counts={summaryCounts} />
         </div>
 
         {/* Filter & Search Toolbar */}
         <div className="mt-6 flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3.5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
-            {statusTabKeys.map((key) => {
-              const isSelected = activeFilter === key;
-              const label =
-                key === 'all'
-                  ? t.toolbar.allProjects
-                  : formatIRBStatus(key, language);
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setActiveFilter(key)}
-                  className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
-                    isSelected
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
+            {/* Status (狀態) Filter Dropdown */}
+            <select
+              value={isExpiryWindowFilter ? 'all' : activeFilter}
+              onChange={(e) => setActiveFilter(e.target.value)}
+              aria-label={t.toolbar.filterByStatusAria}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+            >
+              <option value="all">{t.toolbar.allStatuses}</option>
+              {statusTabKeys
+                .filter((key) => key !== 'all')
+                .map((key) => (
+                  <option key={key} value={key}>
+                    {formatIRBStatus(key, language)}
+                  </option>
+                ))}
+            </select>
 
             {isExpiryWindowFilter && (
               <button
@@ -831,39 +834,21 @@ export default function App() {
               </button>
             )}
 
-            <div
-              className="mx-1 hidden h-5 w-px bg-slate-200 sm:block"
-              aria-hidden="true"
-            />
-
-            {/* PI / Co-PI Role Filter */}
-            <div
-              className="inline-flex items-center rounded-lg bg-slate-100/80 p-0.5"
-              role="group"
+            {/* PI / Co-PI Role (角色) Filter Dropdown */}
+            <select
+              value={piRoleFilter}
+              onChange={(e) => setPiRoleFilter(e.target.value as PIRoleFilter)}
               aria-label={t.toolbar.filterByRoleAria}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
             >
-              {ROLE_TAB_KEYS.map((roleKey) => {
-                const active = piRoleFilter === roleKey;
-                const roleLabel =
-                  roleKey === 'all'
+              {ROLE_TAB_KEYS.map((roleKey) => (
+                <option key={roleKey} value={roleKey}>
+                  {roleKey === 'all'
                     ? t.toolbar.allRoles
-                    : t.roleShortLabels[roleKey];
-                return (
-                  <button
-                    key={roleKey}
-                    type="button"
-                    onClick={() => setPiRoleFilter(roleKey)}
-                    className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                      active
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {roleLabel}
-                  </button>
-                );
-              })}
-            </div>
+                    : t.roleShortLabels[roleKey]}
+                </option>
+              ))}
+            </select>
 
             {/* Responsible Person Filter */}
             {knownResponsibles.length > 0 && (
@@ -871,7 +856,7 @@ export default function App() {
                 value={responsibleFilter}
                 onChange={(e) => setResponsibleFilter(e.target.value)}
                 aria-label={t.toolbar.filterByResponsibleAria}
-                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
               >
                 <option value="all">{t.toolbar.allResponsible}</option>
                 {knownResponsibles.map((person) => (
@@ -887,7 +872,7 @@ export default function App() {
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
               aria-label={t.toolbar.filterByCategoryAria}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
             >
               <option value="all">{t.toolbar.allCategories}</option>
               {availableCategories.map((cat) => (
@@ -1036,7 +1021,7 @@ export default function App() {
           setFormOpen(false);
           setEditingProject(null);
         }}
-        onSave={(saved) => void handleSaveProject(saved)}
+        onSave={handleSaveProject}
         onDelete={(id) => void handleDeleteProject(id)}
       />
 
@@ -1074,17 +1059,17 @@ export default function App() {
         }
         isSigningIn={isRefreshingWorkspace}
         onGoogleSignIn={handleRefreshWorkspaceAccess}
-        onReplaceProjects={(nextProjects) => void handleReplaceProjects(nextProjects)}
-        onMergeProjects={(incoming) => void handleMergeCsvProjects(incoming)}
-        onRestoreSampleData={() => {
-          void handleReplaceProjects(createSeedProjects()).then(() => {
-            pushToast('info', t.toasts.loadedSamples);
-          });
+        onReplaceProjects={handleReplaceProjects}
+        onMergeProjects={handleMergeCsvProjects}
+        onRestoreSampleData={async () => {
+          const res = await handleReplaceProjects(createSeedProjects());
+          if (res.ok) pushToast('info', t.toasts.loadedSamples);
+          return res;
         }}
-        onClearAllProjects={() => {
-          void handleReplaceProjects([]).then(() => {
-            pushToast('info', t.toasts.clearedAll);
-          });
+        onClearAllProjects={async () => {
+          const res = await handleReplaceProjects([]);
+          if (res.ok) pushToast('info', t.toasts.clearedAll);
+          return res;
         }}
         onNotify={pushToast}
         onClose={() => setSyncModalOpen(false)}

@@ -29,7 +29,6 @@ import {
   Timestamp,
   updateDoc,
   where,
-  writeBatch,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import {
@@ -43,6 +42,7 @@ import {
 } from '../types/irb';
 import {
   CURRENT_CONSENT_VERSION,
+  parseFlexibleIsoDate,
   sanitizeIRBProject,
   sanitizePIProfile,
 } from '../utils/irbHelpers';
@@ -191,8 +191,16 @@ export function handleFirestoreError(
   operationType: OperationType,
   path: string | null
 ): never {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code: unknown }).code)
+      : '';
+  const rawMessage = error instanceof Error ? error.message : String(error);
+  const formattedError =
+    code && !rawMessage.includes(code) ? `${code}: ${rawMessage}` : rawMessage;
+
   const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
+    error: formattedError,
     authInfo: {
       userId: piAuth.currentUser?.uid,
       email: piAuth.currentUser?.email,
@@ -564,18 +572,25 @@ function serializeRemindersForFirestore(
 }
 
 function serializeProjectPayload(uid: string, project: IRBProject, isCreate: boolean) {
+  const safeExp = project.expirationDate
+    ? parseFlexibleIsoDate(project.expirationDate) ?? ''
+    : '';
+  const safeApproval = project.approvalDate
+    ? parseFlexibleIsoDate(project.approvalDate) ?? ''
+    : '';
+
   const base = {
     protocolCode: project.protocolCode.trim().slice(0, 60) || 'PRJ-0001',
-    title: project.title.trim().slice(0, 500),
+    title: project.title.trim().slice(0, 500) || 'Untitled Project',
     projectCategory: (project.projectCategory ?? '').trim().slice(0, 100),
     status: (project.status ?? '').trim().slice(0, 80) || 'Preparation',
     responsibleName: project.responsibleName.trim().slice(0, 160) || 'Unassigned',
     responsibleEmail: project.responsibleEmail.trim().slice(0, 254),
     professorName: (project.professorName ?? '').trim().slice(0, 160),
     professorEmail: (project.professorEmail ?? '').trim().slice(0, 254),
-    piRole: project.piRole,
-    expirationDate: project.expirationDate ? project.expirationDate.slice(0, 20) : '',
-    approvalDate: project.approvalDate ? project.approvalDate.slice(0, 20) : '',
+    piRole: project.piRole === 'Co-PI' ? 'Co-PI' : 'PI',
+    expirationDate: safeExp,
+    approvalDate: safeApproval,
     notes: project.notes.trim().slice(0, 2000),
     reminders: serializeRemindersForFirestore(project.reminders),
     updatedAt: serverTimestamp(),
@@ -771,28 +786,75 @@ export async function deletePIProjectDoc(uid: string, projectId: string): Promis
   }
 }
 
+// Execute bulk project writes as independent single-document operations in small
+// concurrent waves rather than multi-document writeBatches. This completely avoids
+// Firestore's per-batch security-rule get()/exists() cap (20/batch) and surfaces
+// the exact failing protocolCode and Firestore error if any single row is rejected.
+const PROJECT_CONCURRENT_WRITES = 5;
+
+async function runInWaves<T>(
+  items: T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<void>
+): Promise<void> {
+  for (let i = 0; i < items.length; i += concurrency) {
+    const slice = items.slice(i, i + concurrency);
+    await Promise.all(slice.map((item, offset) => worker(item, i + offset)));
+  }
+}
+
+export function extractReadableFirestoreError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err);
+  try {
+    const parsed = JSON.parse(raw) as { error?: unknown; path?: unknown; operationType?: unknown };
+    if (typeof parsed.error === 'string' && parsed.error.trim()) {
+      return parsed.error.trim();
+    }
+  } catch {
+    // Not a JSON-wrapped FirestoreErrorInfo
+  }
+  return raw;
+}
+
+function formatTaggedFirestoreError(tag: string, err: unknown): Error {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code: unknown }).code)
+      : '';
+  const detail = err instanceof Error ? err.message : String(err);
+  const msg = code && !detail.includes(code) ? `${code}: ${detail}` : detail;
+  return new Error(`[${tag}] ${msg}`);
+}
+
 export async function batchCreatePIProjects(
   uid: string,
   projects: IRBProject[]
 ): Promise<void> {
-  const path = `piProfiles/${uid}/projects`;
-  const CHUNK_SIZE = 400;
-  try {
-    for (let i = 0; i < projects.length; i += CHUNK_SIZE) {
-      const chunk = projects.slice(i, i + CHUNK_SIZE);
-      const batch = writeBatch(db);
-      for (const proj of chunk) {
-        const docId = makeSafeDocId(proj.id);
-        batch.set(
-          doc(db, 'piProfiles', uid, 'projects', docId),
-          serializeProjectPayload(uid, proj, true)
-        );
-      }
-      await batch.commit();
+  const usedIds = new Set<string>();
+  const prepared = projects.map((proj, idx) => {
+    let docId = makeSafeDocId(proj.id);
+    if (usedIds.has(docId)) {
+      docId = makeSafeDocId(`${docId}-${idx}-${Math.random().toString(36).slice(2, 6)}`);
     }
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, path);
-  }
+    usedIds.add(docId);
+    return { proj, docId };
+  });
+
+  await runInWaves(prepared, PROJECT_CONCURRENT_WRITES, async ({ proj, docId }) => {
+    const path = `piProfiles/${uid}/projects/${docId}`;
+    try {
+      await setDoc(
+        doc(db, 'piProfiles', uid, 'projects', docId),
+        serializeProjectPayload(uid, proj, true)
+      );
+    } catch (err) {
+      handleFirestoreError(
+        formatTaggedFirestoreError(proj.protocolCode, err),
+        OperationType.CREATE,
+        path
+      );
+    }
+  });
 }
 
 export async function batchReplaceAllPIProjects(
@@ -800,24 +862,43 @@ export async function batchReplaceAllPIProjects(
   existingProjects: IRBProject[],
   incomingProjects: IRBProject[]
 ): Promise<void> {
-  const path = `piProfiles/${uid}/projects`;
-  const CHUNK_SIZE = 400;
+  // Collect all doc IDs currently in Firestore (falling back to client list if needed)
+  // so setDoc never collides with an existing doc whose createdAt != request.time.
+  const docIdsToDelete = new Set<string>(
+    existingProjects.map((p) => makeSafeDocId(p.id))
+  );
   try {
-    // Delete existing projects first
-    for (let i = 0; i < existingProjects.length; i += CHUNK_SIZE) {
-      const chunk = existingProjects.slice(i, i + CHUNK_SIZE);
-      const batch = writeBatch(db);
-      for (const proj of chunk) {
-        batch.delete(doc(db, 'piProfiles', uid, 'projects', makeSafeDocId(proj.id)));
-      }
-      await batch.commit();
-    }
-    // Create incoming projects
-    if (incomingProjects.length > 0) {
-      await batchCreatePIProjects(uid, incomingProjects);
-    }
+    const q = query(
+      collection(db, 'piProfiles', uid, 'projects'),
+      where('ownerId', '==', uid)
+    );
+    const snap = await getDocs(q);
+    snap.docs.forEach((d) => docIdsToDelete.add(d.id));
   } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, path);
+    handleFirestoreError(
+      formatTaggedFirestoreError('list-before-replace', err),
+      OperationType.LIST,
+      `piProfiles/${uid}/projects`
+    );
+  }
+
+  // Delete all existing project docs first
+  await runInWaves(Array.from(docIdsToDelete), PROJECT_CONCURRENT_WRITES, async (docId) => {
+    const path = `piProfiles/${uid}/projects/${docId}`;
+    try {
+      await deleteDoc(doc(db, 'piProfiles', uid, 'projects', docId));
+    } catch (err) {
+      handleFirestoreError(
+        formatTaggedFirestoreError(`delete ${docId}`, err),
+        OperationType.DELETE,
+        path
+      );
+    }
+  });
+
+  // Create incoming projects as independent single-doc writes
+  if (incomingProjects.length > 0) {
+    await batchCreatePIProjects(uid, incomingProjects);
   }
 }
 
@@ -826,35 +907,69 @@ export async function batchMergePIProjects(
   existingProjects: IRBProject[],
   incomingProjects: IRBProject[]
 ): Promise<void> {
-  const path = `piProfiles/${uid}/projects`;
-  const existingByCode = new Map(
-    existingProjects.map((p) => [p.protocolCode.toLowerCase(), p])
+  const existingByCode = new Map<string, string>(
+    existingProjects.map((p) => [p.protocolCode.trim().toLowerCase(), makeSafeDocId(p.id)])
   );
-  const CHUNK_SIZE = 400;
-  try {
-    for (let i = 0; i < incomingProjects.length; i += CHUNK_SIZE) {
-      const chunk = incomingProjects.slice(i, i + CHUNK_SIZE);
-      const batch = writeBatch(db);
-      for (const item of chunk) {
-        const match = existingByCode.get(item.protocolCode.toLowerCase());
-        if (match) {
-          batch.update(
-            doc(db, 'piProfiles', uid, 'projects', makeSafeDocId(match.id)),
-            serializeProjectPayload(uid, item, false)
-          );
-        } else {
-          const docId = makeSafeDocId(item.id);
-          batch.set(
-            doc(db, 'piProfiles', uid, 'projects', docId),
-            serializeProjectPayload(uid, item, true)
-          );
-        }
+  const usedIds = new Set<string>(existingByCode.values());
+
+  // Pre-plan operations in order so duplicate protocolCodes within the same CSV
+  // update sequentially after their first write rather than racing in parallel.
+  type MergeOp = {
+    item: IRBProject;
+    docId: string;
+    mode: 'create' | 'update';
+  };
+  const ops: MergeOp[] = [];
+  const docIdSeenInPlan = new Set<string>();
+  let hasDuplicateDocId = false;
+
+  for (let i = 0; i < incomingProjects.length; i++) {
+    const item = incomingProjects[i];
+    const codeKey = item.protocolCode.trim().toLowerCase();
+    const matchedDocId = codeKey ? existingByCode.get(codeKey) : undefined;
+
+    if (matchedDocId) {
+      if (docIdSeenInPlan.has(matchedDocId)) hasDuplicateDocId = true;
+      docIdSeenInPlan.add(matchedDocId);
+      ops.push({ item, docId: matchedDocId, mode: 'update' });
+    } else {
+      let docId = makeSafeDocId(item.id);
+      if (usedIds.has(docId)) {
+        docId = makeSafeDocId(`${docId}-${i}-${Math.random().toString(36).slice(2, 6)}`);
       }
-      await batch.commit();
+      usedIds.add(docId);
+      if (codeKey) {
+        existingByCode.set(codeKey, docId);
+      }
+      docIdSeenInPlan.add(docId);
+      ops.push({ item, docId, mode: 'create' });
     }
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, path);
   }
+
+  const concurrency = hasDuplicateDocId ? 1 : PROJECT_CONCURRENT_WRITES;
+
+  await runInWaves(ops, concurrency, async ({ item, docId, mode }) => {
+    const path = `piProfiles/${uid}/projects/${docId}`;
+    try {
+      if (mode === 'update') {
+        await updateDoc(
+          doc(db, 'piProfiles', uid, 'projects', docId),
+          serializeProjectPayload(uid, item, false)
+        );
+      } else {
+        await setDoc(
+          doc(db, 'piProfiles', uid, 'projects', docId),
+          serializeProjectPayload(uid, item, true)
+        );
+      }
+    } catch (err) {
+      handleFirestoreError(
+        formatTaggedFirestoreError(`${item.protocolCode} (${mode})`, err),
+        mode === 'update' ? OperationType.UPDATE : OperationType.CREATE,
+        path
+      );
+    }
+  });
 }
 
 // --- Firestore Per-PI Custom Project Categories CRUD ---

@@ -184,6 +184,91 @@ export function formatLocalIsoDate(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+function buildValidatedIsoDate(
+  year: number,
+  month: number,
+  day: number
+): string | null {
+  if (year < 1900 || year > 2200 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return null;
+  }
+  const parsed = new Date(year, month - 1, day);
+  if (
+    parsed.getFullYear() !== year ||
+    parsed.getMonth() !== month - 1 ||
+    parsed.getDate() !== day
+  ) {
+    return null;
+  }
+  return formatLocalIsoDate(parsed);
+}
+
+/**
+ * Normalize common date formats exported from Excel / Google Sheets into strict YYYY-MM-DD.
+ * Supports:
+ * - YYYY-MM-DD / YYYY/MM/DD / YYYY/M/D / YYYY.M.D (with optional timestamp suffix)
+ * - YYYY年M月D日
+ * - M/D/YYYY (default Excel US CSV export) and D/M/YYYY when first part > 12
+ * - ROC (民國) YYY/M/D (e.g. 116/10/4 -> 2027-10-04)
+ */
+export function parseFlexibleIsoDate(
+  raw: string | null | undefined
+): string | null {
+  if (!raw) return null;
+  const cleaned = raw.trim().replace(/^'+/, '').trim();
+  if (!cleaned) return null;
+
+  // 1. YYYY-M-D, YYYY/M/D, YYYY.M.D (optional time component)
+  const ymdMatch = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[T\s].*)?$/.exec(
+    cleaned
+  );
+  if (ymdMatch) {
+    return buildValidatedIsoDate(
+      Number(ymdMatch[1]),
+      Number(ymdMatch[2]),
+      Number(ymdMatch[3])
+    );
+  }
+
+  // 2. Traditional Chinese YYYY年M月D日
+  const zhMatch = /^(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日$/.exec(cleaned);
+  if (zhMatch) {
+    return buildValidatedIsoDate(
+      Number(zhMatch[1]),
+      Number(zhMatch[2]),
+      Number(zhMatch[3])
+    );
+  }
+
+  // 3. M/D/YYYY or D/M/YYYY (common when Excel reformats YYYY/MM/DD on CSV export)
+  const mdyMatch = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?:\s.*)?$/.exec(cleaned);
+  if (mdyMatch) {
+    const first = Number(mdyMatch[1]);
+    const second = Number(mdyMatch[2]);
+    const year = Number(mdyMatch[3]);
+    if (first > 12 && second <= 12) {
+      return buildValidatedIsoDate(year, second, first);
+    }
+    return buildValidatedIsoDate(year, first, second);
+  }
+
+  // 4. ROC (民國) YYY/M/D or 民國YYY年M月D日
+  const rocMatch =
+    /^(?:民國\s*)?(\d{2,3})[-/.年](\d{1,2})[-/.月](\d{1,2})日?$/.exec(cleaned);
+  if (rocMatch) {
+    const rocYear = Number(rocMatch[1]);
+    if (rocYear >= 80 && rocYear <= 200) {
+      return buildValidatedIsoDate(
+        rocYear + 1911,
+        Number(rocMatch[2]),
+        Number(rocMatch[3])
+      );
+    }
+  }
+
+  return null;
+}
+
 export function getTodayLocal(): Date {
   const now = new Date();
   return new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -650,11 +735,11 @@ export function sanitizeIRBProject(raw: unknown, fallbackIndex = 0): IRBProject 
     ? roleCandidate
     : 'PI';
 
-  const rawExp = clampString(obj.expirationDate, 20);
-  const expirationDate = rawExp && parseLocalIsoDate(rawExp) ? rawExp : null;
+  const rawExp = clampString(obj.expirationDate, 32);
+  const expirationDate = rawExp ? parseFlexibleIsoDate(rawExp) : null;
 
-  const rawApproval = clampString(obj.approvalDate, 20);
-  const approvalDate = rawApproval && parseLocalIsoDate(rawApproval) ? rawApproval : null;
+  const rawApproval = clampString(obj.approvalDate, 32);
+  const approvalDate = rawApproval ? parseFlexibleIsoDate(rawApproval) : null;
 
   const rawReminders =
     obj.reminders && typeof obj.reminders === 'object'

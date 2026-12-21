@@ -39,11 +39,11 @@ interface SyncBackupModalProps {
   googleEmail: string | null;
   isSigningIn: boolean;
   onGoogleSignIn: () => Promise<void>;
-  onReplaceProjects: (projects: IRBProject[]) => void;
+  onReplaceProjects: (projects: IRBProject[]) => Promise<{ ok: boolean; error?: string }>;
   onRestorePIProfile?: (profile: PIConsentProfile) => void;
-  onMergeProjects: (incoming: IRBProject[]) => void;
-  onRestoreSampleData: () => void;
-  onClearAllProjects: () => void;
+  onMergeProjects: (incoming: IRBProject[]) => Promise<{ ok: boolean; error?: string }>;
+  onRestoreSampleData: () => Promise<{ ok: boolean; error?: string }>;
+  onClearAllProjects: () => Promise<{ ok: boolean; error?: string }>;
   onNotify: (tone: 'success' | 'error' | 'info', title: string, description?: string) => void;
   onClose: () => void;
 }
@@ -77,7 +77,11 @@ export function SyncBackupModal({
   const [driveMeta, setDriveMeta] = useState<DriveBackupMetadata | null>(null);
   const [checkingDrive, setCheckingDrive] = useState(false);
   const [busyDrive, setBusyDrive] = useState(false);
+  const [busyCsv, setBusyCsv] = useState(false);
+  const [busyWorkspace, setBusyWorkspace] = useState(false);
   const [driveError, setDriveError] = useState<string | null>(null);
+  const [csvError, setCsvError] = useState<string | null>(null);
+  const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAction>(null);
 
   const [csvPreview, setCsvPreview] = useState<{
@@ -107,6 +111,8 @@ export function SyncBackupModal({
       setPendingAction(null);
       setCsvPreview(null);
       setDriveError(null);
+      setCsvError(null);
+      setWorkspaceError(null);
       return;
     }
     if (isGoogleConnected) {
@@ -119,11 +125,11 @@ export function SyncBackupModal({
   useEffect(() => {
     if (!isOpen) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !busyDrive) onClose();
+      if (e.key === 'Escape' && !busyDrive && !busyCsv && !busyWorkspace) onClose();
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [isOpen, busyDrive, onClose]);
+  }, [isOpen, busyDrive, busyCsv, busyWorkspace, onClose]);
 
   if (!isOpen) return null;
 
@@ -158,7 +164,11 @@ export function SyncBackupModal({
     setDriveError(null);
     try {
       const loaded = await loadProjectsFromDrive(driveMeta.fileId);
-      onReplaceProjects(loaded.projects);
+      const res = await onReplaceProjects(loaded.projects);
+      if (!res.ok) {
+        if (res.error) setDriveError(res.error);
+        return;
+      }
       if (loaded.piProfile && onRestorePIProfile) {
         onRestorePIProfile(loaded.piProfile);
       }
@@ -200,6 +210,7 @@ export function SyncBackupModal({
     reader.onload = () => {
       const text = typeof reader.result === 'string' ? reader.result : '';
       const result = parseProjectsFromCsv(text);
+      setCsvError(null);
       setCsvPreview({
         fileName: file.name,
         projects: result.projects,
@@ -230,7 +241,7 @@ export function SyncBackupModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="sync-modal-title"
-      onClick={() => !busyDrive && onClose()}
+      onClick={() => !busyDrive && !busyCsv && !busyWorkspace && onClose()}
     >
       <div
         className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl"
@@ -246,7 +257,7 @@ export function SyncBackupModal({
           </div>
           <button
             type="button"
-            disabled={busyDrive}
+            disabled={busyDrive || busyCsv || busyWorkspace}
             onClick={onClose}
             aria-label={t.close}
             className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
@@ -542,42 +553,75 @@ export function SyncBackupModal({
                     ))}
                   </ul>
                 )}
+                {csvError && (
+                  <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                    <span className="break-all">{csvError}</span>
+                  </div>
+                )}
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   {csvPreview.projects.length > 0 && (
                     <>
                       <button
                         type="button"
-                        onClick={() => {
-                          onMergeProjects(csvPreview.projects);
-                          setCsvPreview(null);
+                        disabled={busyCsv}
+                        onClick={async () => {
+                          setBusyCsv(true);
+                          setCsvError(null);
+                          try {
+                            const res = await onMergeProjects(csvPreview.projects);
+                            if (res.ok) {
+                              setCsvPreview(null);
+                            } else if (res.error) {
+                              setCsvError(res.error);
+                            }
+                          } finally {
+                            setBusyCsv(false);
+                          }
                         }}
-                        className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
                       >
+                        {busyCsv && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                         {t.syncModal.mergeExisting(csvPreview.projects.length)}
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          onReplaceProjects(csvPreview.projects);
-                          setCsvPreview(null);
-                          onNotify(
-                            'success',
-                            t.syncModal.toastCsvImported,
-                            t.syncModal.toastCsvImportedDesc(
-                              csvPreview.projects.length
-                            )
-                          );
+                        disabled={busyCsv}
+                        onClick={async () => {
+                          setBusyCsv(true);
+                          setCsvError(null);
+                          try {
+                            const count = csvPreview.projects.length;
+                            const res = await onReplaceProjects(csvPreview.projects);
+                            if (res.ok) {
+                              setCsvPreview(null);
+                              onNotify(
+                                'success',
+                                t.syncModal.toastCsvImported,
+                                t.syncModal.toastCsvImportedDesc(count)
+                              );
+                            } else if (res.error) {
+                              setCsvError(res.error);
+                            }
+                          } finally {
+                            setBusyCsv(false);
+                          }
                         }}
-                        className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60"
                       >
+                        {busyCsv && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                         {t.syncModal.replaceAll}
                       </button>
                     </>
                   )}
                   <button
                     type="button"
-                    onClick={() => setCsvPreview(null)}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    disabled={busyCsv}
+                    onClick={() => {
+                      setCsvPreview(null);
+                      setCsvError(null);
+                    }}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
                   >
                     {t.syncModal.dismiss}
                   </button>
@@ -595,6 +639,13 @@ export function SyncBackupModal({
               {t.syncModal.workspaceSectionDesc(projects.length)}
             </p>
 
+            {workspaceError && (
+              <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                <span className="break-all">{workspaceError}</span>
+              </div>
+            )}
+
             {pendingAction?.type === 'clear-local' ? (
               <div className="rounded-lg border border-red-200 bg-red-50 p-3.5">
                 <p className="text-xs font-semibold text-red-900">
@@ -606,18 +657,31 @@ export function SyncBackupModal({
                 <div className="mt-3 flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      onClearAllProjects();
-                      setPendingAction(null);
+                    disabled={busyWorkspace}
+                    onClick={async () => {
+                      setBusyWorkspace(true);
+                      setWorkspaceError(null);
+                      try {
+                        const res = await onClearAllProjects();
+                        if (res.ok) {
+                          setPendingAction(null);
+                        } else if (res.error) {
+                          setWorkspaceError(res.error);
+                        }
+                      } finally {
+                        setBusyWorkspace(false);
+                      }
                     }}
-                    className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60"
                   >
+                    {busyWorkspace && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     {t.syncModal.confirmClearAll}
                   </button>
                   <button
                     type="button"
+                    disabled={busyWorkspace}
                     onClick={() => setPendingAction(null)}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
                   >
                     {t.cancel}
                   </button>
@@ -634,18 +698,31 @@ export function SyncBackupModal({
                 <div className="mt-3 flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      onRestoreSampleData();
-                      setPendingAction(null);
+                    disabled={busyWorkspace}
+                    onClick={async () => {
+                      setBusyWorkspace(true);
+                      setWorkspaceError(null);
+                      try {
+                        const res = await onRestoreSampleData();
+                        if (res.ok) {
+                          setPendingAction(null);
+                        } else if (res.error) {
+                          setWorkspaceError(res.error);
+                        }
+                      } finally {
+                        setBusyWorkspace(false);
+                      }
                     }}
-                    className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
                   >
+                    {busyWorkspace && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     {t.syncModal.confirmLoadExamples}
                   </button>
                   <button
                     type="button"
+                    disabled={busyWorkspace}
                     onClick={() => setPendingAction(null)}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
                   >
                     {t.cancel}
                   </button>
@@ -655,7 +732,10 @@ export function SyncBackupModal({
               <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
-                  onClick={() => setPendingAction({ type: 'restore-samples' })}
+                  onClick={() => {
+                    setWorkspaceError(null);
+                    setPendingAction({ type: 'restore-samples' });
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
@@ -664,7 +744,10 @@ export function SyncBackupModal({
                 <button
                   type="button"
                   disabled={projects.length === 0}
-                  onClick={() => setPendingAction({ type: 'clear-local' })}
+                  onClick={() => {
+                    setWorkspaceError(null);
+                    setPendingAction({ type: 'clear-local' });
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
