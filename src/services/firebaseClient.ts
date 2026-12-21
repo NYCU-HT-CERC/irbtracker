@@ -788,51 +788,6 @@ export async function batchCreatePIProjects(
   });
 }
 
-export async function batchReplaceAllPIProjects(
-  uid: string,
-  existingProjects: IRBProject[],
-  incomingProjects: IRBProject[]
-): Promise<void> {
-  // Collect all doc IDs currently in Firestore (falling back to client list if needed)
-  // so setDoc never collides with an existing doc whose createdAt != request.time.
-  const docIdsToDelete = new Set<string>(
-    existingProjects.map((p) => makeSafeDocId(p.id))
-  );
-  try {
-    const q = query(
-      collection(db, 'piProfiles', uid, 'projects'),
-      where('ownerId', '==', uid)
-    );
-    const snap = await getDocs(q);
-    snap.docs.forEach((d) => docIdsToDelete.add(d.id));
-  } catch (err) {
-    handleFirestoreError(
-      formatTaggedFirestoreError('list-before-replace', err),
-      OperationType.LIST,
-      `piProfiles/${uid}/projects`
-    );
-  }
-
-  // Delete all existing project docs first
-  await runInWaves(Array.from(docIdsToDelete), PROJECT_CONCURRENT_WRITES, async (docId) => {
-    const path = `piProfiles/${uid}/projects/${docId}`;
-    try {
-      await deleteDoc(doc(db, 'piProfiles', uid, 'projects', docId));
-    } catch (err) {
-      handleFirestoreError(
-        formatTaggedFirestoreError(`delete ${docId}`, err),
-        OperationType.DELETE,
-        path
-      );
-    }
-  });
-
-  // Create incoming projects as independent single-doc writes
-  if (incomingProjects.length > 0) {
-    await batchCreatePIProjects(uid, incomingProjects);
-  }
-}
-
 export async function batchMergePIProjects(
   uid: string,
   existingProjects: IRBProject[],

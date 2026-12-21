@@ -294,30 +294,20 @@ export interface Translations {
     csvRefColFormat: string;
     csvParsed: (count: number, filename: string) => string;
     mergeExisting: (count: number) => string;
-    replaceAll: string;
     dismiss: string;
     workspaceSectionTitle: string;
     workspaceSectionDesc: (count: number) => string;
-    clearAllConfirmTitle: (count: number) => string;
-    clearAllConfirmDesc: string;
-    clearAllPhraseLabel: string;
-    clearAllPhraseHint: string;
-    clearAllPhrasePlaceholder: string;
-    clearAllPhraseError: string;
-    confirmClearAll: string;
+    samplesOnlyWhenEmpty: string;
     restoreSamplesTitle: string;
     restoreSamplesDesc: string;
     confirmLoadExamples: string;
     loadSampleProtocols: string;
-    clearAllData: string;
     toastCsvDownloaded: string;
     toastCsvTooLarge: string;
     toastCsvTooLargeDesc: string;
     toastCsvReadError: string;
     toastEmptyCsvDownloaded: string;
     toastEmptyCsvDownloadedDesc: (filename: string) => string;
-    toastCsvImported: string;
-    toastCsvImportedDesc: (count: number) => string;
     csvColumns: Array<{ column: string; required: boolean; format: string }>;
   };
 
@@ -368,12 +358,11 @@ export interface Translations {
     projectDeleteFailed: string;
     reminderUpdateFailed: string;
     reminderResetFailed: string;
-    replaceFailed: string;
+    loadSamplesFailed: string;
     csvMerged: string;
     csvMergedDesc: (count: number) => string;
     csvMergeFailed: string;
     loadedSamples: string;
-    clearedAll: string;
     emptyCsvDownloaded: string;
     emptyCsvDownloadedDesc: (file: string) => string;
     csvBackupDownloaded: string;
@@ -769,28 +758,17 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       csvRefColFormat: 'Expected Format / Values',
       csvParsed: (count, filename) => `Parsed ${count} project(s) from ${filename}`,
       mergeExisting: (count) => `Merge into Existing (${count})`,
-      replaceAll: 'Replace All Projects',
       dismiss: 'Dismiss',
       workspaceSectionTitle: 'Private PI Workspace Data',
       workspaceSectionDesc: (count) =>
         `Currently storing ${count} isolated IRB protocol(s) under your PI account. Other PIs cannot view these records.`,
-      clearAllConfirmTitle: (count) =>
-        `Clear all ${count} IRB project(s) from your workspace?`,
-      clearAllConfirmDesc:
-        'Consider exporting a CSV backup first.',
-      clearAllPhraseLabel: 'Administrator Authorization Phrase',
-      clearAllPhraseHint:
-        'Clearing all data requires administrator approval. Please contact the administrator to obtain the authorization phrase.',
-      clearAllPhrasePlaceholder: 'Enter authorization phrase...',
-      clearAllPhraseError:
-        'Incorrect authorization phrase. Please contact the administrator for approval.',
-      confirmClearAll: 'Confirm Clear All',
+      samplesOnlyWhenEmpty:
+        'Your workspace already has saved projects. Sample protocols can only be loaded into an empty workspace, and bulk deletion is disabled—to remove projects, open each project’s Edit dialog and delete them one by one.',
       restoreSamplesTitle: 'Load default example IRB projects?',
       restoreSamplesDesc:
-        'This replaces the current list with 6 example protocols spanning Approved, Under Review, and Preparation stages.',
+        'This adds 6 example protocols spanning Approved, Under Review, and Preparation stages into your empty workspace.',
       confirmLoadExamples: 'Confirm Load Examples',
       loadSampleProtocols: 'Load Sample Protocols',
-      clearAllData: 'Clear All Data',
       toastCsvDownloaded: 'CSV backup downloaded',
       toastCsvTooLarge: 'CSV file is too large',
       toastCsvTooLargeDesc: 'Please select a CSV file smaller than 5 MB.',
@@ -798,9 +776,6 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       toastEmptyCsvDownloaded: 'Empty CSV template downloaded',
       toastEmptyCsvDownloadedDesc: (filename) =>
         `${filename} — ready to fill in Excel or Google Sheets.`,
-      toastCsvImported: 'CSV imported',
-      toastCsvImportedDesc: (count) =>
-        `Replaced portfolio with ${count} project(s).`,
       csvColumns: [
         { column: 'protocolCode', required: false, format: 'e.g. PRJ-0001 (auto-generated if blank)' },
         { column: 'title', required: true, format: 'Project name / study title' },
@@ -871,13 +846,12 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       projectDeleteFailed: 'Could not delete project',
       reminderUpdateFailed: 'Could not update reminder status',
       reminderResetFailed: 'Could not reset reminder status',
-      replaceFailed: 'Could not replace projects in your workspace',
+      loadSamplesFailed: 'Could not load sample protocols',
       csvMerged: 'CSV records merged',
       csvMergedDesc: (count) =>
         `Merged ${count} project(s) into your private IRB portfolio.`,
       csvMergeFailed: 'Could not merge CSV projects',
       loadedSamples: 'Loaded 6 example IRB protocols into your workspace',
-      clearedAll: 'Cleared all projects from your workspace',
       emptyCsvDownloaded: 'Empty CSV template downloaded',
       emptyCsvDownloadedDesc: (file) => `${file} — ready to fill and import.`,
       csvBackupDownloaded: 'CSV backup downloaded',
@@ -1264,27 +1238,17 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       csvRefColFormat: '格式說明／允許值',
       csvParsed: (count, filename) => `已從 ${filename} 解析出 ${count} 筆計畫`,
       mergeExisting: (count) => `合併至現有清單（${count} 筆）`,
-      replaceAll: '全部取代現有計畫',
       dismiss: '取消',
       workspaceSectionTitle: '個人專屬工作區資料管理',
       workspaceSectionDesc: (count) =>
         `目前您的主持人帳號下共儲存 ${count} 筆獨立隔離之 IRB 計畫，其他主持人無法檢視。`,
-      clearAllConfirmTitle: (count) =>
-        `確定要清空工作區中的全部 ${count} 筆 IRB 計畫？`,
-      clearAllConfirmDesc: '建議在清空前先匯出 CSV 備份。',
-      clearAllPhraseLabel: '管理員授權密語',
-      clearAllPhraseHint:
-        '清空所有資料需經管理員核准。若您沒有授權密語，請先聯繫管理員申請。',
-      clearAllPhrasePlaceholder: '請輸入管理員授權密語...',
-      clearAllPhraseError:
-        '授權密語錯誤，請聯繫管理員取得核准後再試。',
-      confirmClearAll: '確認全部清空',
+      samplesOnlyWhenEmpty:
+        '您的工作區已有計畫資料。範例計畫僅限於空白工作區載入，且系統不允許一次刪除全部資料；如需刪除，請點選個別計畫的「編輯」按鈕逐筆刪除。',
       restoreSamplesTitle: '載入 6 筆預設範例 IRB 計畫？',
       restoreSamplesDesc:
-        '此操作會將目前清單取代為 6 筆涵蓋已核准、審查中與準備送審階段的範例計畫。',
+        '此操作會將 6 筆涵蓋已核准、審查中與準備送審階段的範例計畫加入您的空白工作區。',
       confirmLoadExamples: '確認載入範例',
       loadSampleProtocols: '載入範例計畫',
-      clearAllData: '清空所有資料',
       toastCsvDownloaded: '已下載 CSV 備份檔',
       toastCsvTooLarge: 'CSV 檔案過大',
       toastCsvTooLargeDesc: '請選擇小於 5 MB 的 CSV 檔案。',
@@ -1292,8 +1256,6 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       toastEmptyCsvDownloaded: '已下載空白 CSV 範本',
       toastEmptyCsvDownloadedDesc: (filename) =>
         `${filename} — 可直接於 Excel 或 Google 試算表填寫後匯入。`,
-      toastCsvImported: 'CSV 匯入完成',
-      toastCsvImportedDesc: (count) => `已以 ${count} 筆計畫取代目前清單。`,
       csvColumns: [
         { column: 'protocolCode', required: false, format: '例如 PRJ-0001（留空將自動產生）' },
         { column: 'title', required: true, format: '研究計畫名稱' },
@@ -1362,12 +1324,11 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       projectDeleteFailed: '無法刪除計畫',
       reminderUpdateFailed: '無法更新提醒狀態',
       reminderResetFailed: '無法重設提醒狀態',
-      replaceFailed: '無法取代工作區中的計畫清單',
+      loadSamplesFailed: '無法載入範例計畫',
       csvMerged: '已合併 CSV 資料',
       csvMergedDesc: (count) => `已將 ${count} 筆計畫合併至您的專屬 IRB 清單。`,
       csvMergeFailed: '無法合併 CSV 計畫資料',
       loadedSamples: '已載入 6 筆範例 IRB 計畫至您的工作區',
-      clearedAll: '已清空工作區中的所有計畫',
       emptyCsvDownloaded: '已下載空白 CSV 範本',
       emptyCsvDownloadedDesc: (file) => `${file} — 填寫完成後即可直接匯入。`,
       csvBackupDownloaded: '已下載 CSV 備份檔',

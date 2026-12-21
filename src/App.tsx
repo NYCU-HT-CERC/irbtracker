@@ -41,7 +41,6 @@ import {
 import {
   batchCreatePIProjects,
   batchMergePIProjects,
-  batchReplaceAllPIProjects,
   checkIsAdminUser,
   createPICustomCategoryDoc,
   createPICustomStatusDoc,
@@ -590,16 +589,21 @@ export default function App() {
     }
   };
 
-  const handleReplaceProjects = async (
-    incoming: IRBProject[]
-  ): Promise<{ ok: boolean; error?: string }> => {
+  const handleLoadSampleProjects = async (): Promise<{
+    ok: boolean;
+    error?: string;
+  }> => {
     if (!piUser) return { ok: false, error: 'Not signed in.' };
+    if (projects.length > 0) {
+      return { ok: false, error: t.syncModal.samplesOnlyWhenEmpty };
+    }
     try {
-      await batchReplaceAllPIProjects(piUser.uid, projects, incoming);
+      await batchCreatePIProjects(piUser.uid, createSeedProjects());
+      pushToast('info', t.toasts.loadedSamples);
       return { ok: true };
     } catch (err) {
       const detail = extractReadableFirestoreError(err);
-      pushToast('error', t.toasts.replaceFailed, detail);
+      pushToast('error', t.toasts.loadSamplesFailed, detail);
       return { ok: false, error: detail };
     }
   };
@@ -1006,18 +1010,8 @@ export default function App() {
       <SyncBackupModal
         isOpen={syncModalOpen}
         projects={projects}
-        onReplaceProjects={handleReplaceProjects}
         onMergeProjects={handleMergeCsvProjects}
-        onRestoreSampleData={async () => {
-          const res = await handleReplaceProjects(createSeedProjects());
-          if (res.ok) pushToast('info', t.toasts.loadedSamples);
-          return res;
-        }}
-        onClearAllProjects={async () => {
-          const res = await handleReplaceProjects([]);
-          if (res.ok) pushToast('info', t.toasts.clearedAll);
-          return res;
-        }}
+        onLoadSampleData={handleLoadSampleProjects}
         onNotify={pushToast}
         onClose={() => setSyncModalOpen(false)}
       />
