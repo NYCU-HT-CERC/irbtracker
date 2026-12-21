@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
+  CustomCategoryRecord,
   IRBProject,
   PIConsentProfile,
   PIRoleFilter,
@@ -23,6 +24,8 @@ import {
 } from './types/irb';
 import {
   createSeedProjects,
+  DEFAULT_PROJECT_CATEGORIES,
+  formatProjectCategory,
   formatShortTimestamp,
   generateNextProtocolCode,
   isExpiringWithinDays,
@@ -37,8 +40,11 @@ import {
   batchMergePIProjects,
   batchReplaceAllPIProjects,
   checkIsAdminUser,
+  createPICustomCategoryDoc,
   createPIProjectDoc,
+  deletePICustomCategoryDoc,
   deletePIProjectDoc,
+  fetchPICustomCategories,
   fetchPIProfileDoc,
   isSyntheticAuthEmail,
   logoutPIAccount,
@@ -79,14 +85,16 @@ export default function App() {
   const [piProfile, setPiProfile] = useState<PIConsentProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
 
-  // Isolated Per-PI Projects from Firestore
+  // Isolated Per-PI Projects & Custom Categories from Firestore
   const [projects, setProjects] = useState<IRBProject[]>([]);
   const [projectsLoading, setProjectsLoading] = useState(false);
+  const [customCategories, setCustomCategories] = useState<CustomCategoryRecord[]>([]);
 
   // Filters & Sorting
   const [activeFilter, setActiveFilter] = useState<SummaryFilter>('all');
   const [piRoleFilter, setPiRoleFilter] = useState<PIRoleFilter>('all');
   const [responsibleFilter, setResponsibleFilter] = useState<string>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
 
@@ -129,6 +137,7 @@ export default function App() {
         // Immediately clear all in-memory state on sign-out so zero data leaks between PIs
         setPiProfile(null);
         setProjects([]);
+        setCustomCategories([]);
         setProjectsLoading(false);
         setProfileLoading(false);
         setFormOpen(false);
@@ -221,6 +230,25 @@ export default function App() {
     return () => unsubscribe();
   }, [piUser, piProfile?.consented, pushToast, t.toasts.syncProjectsError, t.toasts.syncProjectsErrorDesc]);
 
+  // 3b. Load PI's custom project categories once on workspace open
+  useEffect(() => {
+    if (!piUser || !piProfile?.consented) {
+      setCustomCategories([]);
+      return;
+    }
+    let cancelled = false;
+    fetchPICustomCategories(piUser.uid)
+      .then((list) => {
+        if (!cancelled) setCustomCategories(list);
+      })
+      .catch((err) => {
+        console.error('Failed to load custom categories:', err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [piUser, piProfile?.consented]);
+
   // 4. Track in-memory Gmail & Google Drive access token from the PI's single Google Sign-In
   useEffect(() => {
     const unsubscribe = subscribeWorkspaceToken((token) => {
@@ -257,6 +285,7 @@ export default function App() {
       setActiveFilter('all');
       setPiRoleFilter('all');
       setResponsibleFilter('all');
+      setCategoryFilter('all');
       setSearchQuery('');
       pushToast(
         'info',
@@ -356,6 +385,27 @@ export default function App() {
     return Array.from(byName.values()).sort((a, b) => a.name.localeCompare(b.name));
   }, [projects]);
 
+  // Combined ordered list of built-in defaults + saved custom categories + any imported project categories
+  const availableCategories = useMemo(() => {
+    const seen = new Set<string>();
+    const ordered: string[] = [];
+    const addUnique = (name: string) => {
+      const cleaned = name.trim();
+      if (!cleaned) return;
+      const key = cleaned.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        ordered.push(cleaned);
+      }
+    };
+    for (const def of DEFAULT_PROJECT_CATEGORIES) addUnique(def);
+    for (const rec of customCategories) addUnique(rec.name);
+    for (const p of projects) {
+      if (p.projectCategory) addUnique(p.projectCategory);
+    }
+    return ordered;
+  }, [customCategories, projects]);
+
   // Filtered and Expiration-Date Sorted Projects (closest first by default)
   const displayedProjects = useMemo(() => {
     const queryText = searchQuery.trim().toLowerCase();
@@ -387,10 +437,19 @@ export default function App() {
         return false;
       }
 
+      if (
+        categoryFilter !== 'all' &&
+        (p.projectCategory ?? '').trim().toLowerCase() !== categoryFilter.toLowerCase()
+      ) {
+        return false;
+      }
+
       if (queryText) {
         const haystack = [
           p.title,
           p.protocolCode,
+          p.projectCategory,
+          formatProjectCategory(p.projectCategory, language),
           p.responsibleName,
           p.responsibleEmail,
           p.professorName,
@@ -408,7 +467,16 @@ export default function App() {
     });
 
     return sortProjectsByExpiration(filtered, sortDirection);
-  }, [projects, activeFilter, piRoleFilter, responsibleFilter, searchQuery, sortDirection]);
+  }, [
+    projects,
+    activeFilter,
+    piRoleFilter,
+    responsibleFilter,
+    categoryFilter,
+    searchQuery,
+    sortDirection,
+    language,
+  ]);
 
   const activeReminderProject = useMemo(() => {
     if (!reminderTarget) return null;
@@ -528,10 +596,24 @@ export default function App() {
     }
   };
 
+  const handleAddCustomCategory = async (name: string): Promise<string | null> => {
+    if (!piUser) return null;
+    const created = await createPICustomCategoryDoc(piUser.uid, name);
+    setCustomCategories((prev) => [...prev, created]);
+    return created.name;
+  };
+
+  const handleDeleteCustomCategory = async (categoryId: string): Promise<void> => {
+    if (!piUser) return;
+    await deletePICustomCategoryDoc(piUser.uid, categoryId);
+    setCustomCategories((prev) => prev.filter((item) => item.id !== categoryId));
+  };
+
   const handleResetFilters = () => {
     setActiveFilter('all');
     setPiRoleFilter('all');
     setResponsibleFilter('all');
+    setCategoryFilter('all');
     setSearchQuery('');
   };
 
@@ -745,6 +827,21 @@ export default function App() {
                 ))}
               </select>
             )}
+
+            {/* Category (計畫類別) Filter */}
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              aria-label={t.toolbar.filterByCategoryAria}
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+            >
+              <option value="all">{t.toolbar.allCategories}</option>
+              {availableCategories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {formatProjectCategory(cat, language)}
+                </option>
+              ))}
+            </select>
           </div>
 
           {/* Search Input */}
@@ -873,6 +970,10 @@ export default function App() {
         suggestedCode={suggestedCode}
         knownResponsibles={knownResponsibles}
         knownProfessors={knownProfessors}
+        availableCategories={availableCategories}
+        customCategoryRecords={customCategories}
+        onAddCategory={handleAddCustomCategory}
+        onDeleteCategory={handleDeleteCustomCategory}
         onClose={() => {
           setFormOpen(false);
           setEditingProject(null);

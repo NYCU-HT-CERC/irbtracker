@@ -2,7 +2,16 @@ export type IRBStatus = 'Approved / Active' | 'Under Review' | 'Preparation';
 
 export type PIRole = 'PI' | 'Co-PI';
 
-export type ReminderMilestone = '6m' | '3m' | '2m' | '1_5m' | '1m';
+export type ReminderMilestone =
+  | '6m'
+  | '3m'
+  | '2m'
+  | '1_5m'
+  | '1m'
+  | '4w'
+  | '3w'
+  | '2w'
+  | '1w';
 
 export interface ReminderRecord {
   sent: boolean;
@@ -14,6 +23,7 @@ export interface IRBProject {
   id: string;
   protocolCode: string;
   title: string;
+  projectCategory: string;
   status: IRBStatus;
   responsibleName: string;
   responsibleEmail: string;
@@ -25,6 +35,12 @@ export interface IRBProject {
   notes: string;
   reminders: Record<ReminderMilestone, ReminderRecord>;
   updatedAt: string;
+}
+
+export interface CustomCategoryRecord {
+  id: string;
+  name: string;
+  createdAt: string;
 }
 
 export type SummaryFilter =

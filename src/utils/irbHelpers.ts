@@ -11,7 +11,60 @@ export const STORAGE_KEY = 'irb_portfolio_projects_v1';
 export const PI_PROFILE_STORAGE_KEY = 'irb_portfolio_pi_profile_v1';
 export const CURRENT_CONSENT_VERSION = '1.0';
 
-export const MILESTONE_ORDER: ReminderMilestone[] = ['6m', '3m', '2m', '1_5m', '1m'];
+export const DEFAULT_PROJECT_CATEGORIES = [
+  '觀察性研究',
+  '新醫療器材',
+  '其他',
+] as const;
+
+const CATEGORY_EN_MAP: Record<string, string> = {
+  觀察性研究: 'Observational Study',
+  新醫療器材: 'New Medical Device',
+  其他: 'Other',
+};
+
+const CATEGORY_NORMALIZE_MAP: Record<string, string> = {
+  'observational study': '觀察性研究',
+  observational: '觀察性研究',
+  'new medical device': '新醫療器材',
+  'medical device': '新醫療器材',
+  other: '其他',
+};
+
+export function normalizeProjectCategory(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim().slice(0, 100);
+  if (!trimmed) return '';
+  const mapped = CATEGORY_NORMALIZE_MAP[trimmed.toLowerCase()];
+  return mapped ?? trimmed;
+}
+
+export function formatProjectCategory(
+  category: string | null | undefined,
+  language: Language = 'en'
+): string {
+  const cleaned = (category ?? '').trim();
+  if (!cleaned) return '';
+  if (language === 'en' && CATEGORY_EN_MAP[cleaned]) {
+    return CATEGORY_EN_MAP[cleaned];
+  }
+  return cleaned;
+}
+
+export const MONTHLY_MILESTONES: ReminderMilestone[] = [
+  '6m',
+  '3m',
+  '2m',
+  '1_5m',
+  '1m',
+];
+
+export const WEEKLY_MILESTONES: ReminderMilestone[] = ['4w', '3w', '2w', '1w'];
+
+export const MILESTONE_ORDER: ReminderMilestone[] = [
+  ...MONTHLY_MILESTONES,
+  ...WEEKLY_MILESTONES,
+];
 
 export const MILESTONE_META: Record<
   ReminderMilestone,
@@ -27,6 +80,10 @@ export const MILESTONE_META: Record<
     daysBefore: 42,
   },
   '1m': { label: '1 Month', shortLabel: '1 M', months: 1 },
+  '4w': { label: '4 Weeks', shortLabel: '4 W', months: 0, daysBefore: 28 },
+  '3w': { label: '3 Weeks', shortLabel: '3 W', months: 0, daysBefore: 21 },
+  '2w': { label: '2 Weeks', shortLabel: '2 W', months: 0, daysBefore: 14 },
+  '1w': { label: '1 Week', shortLabel: '1 W', months: 0, daysBefore: 7 },
 };
 
 export function createEmptyReminder(): ReminderRecord {
@@ -40,6 +97,10 @@ export function createDefaultReminders(): Record<ReminderMilestone, ReminderReco
     '2m': createEmptyReminder(),
     '1_5m': createEmptyReminder(),
     '1m': createEmptyReminder(),
+    '4w': createEmptyReminder(),
+    '3w': createEmptyReminder(),
+    '2w': createEmptyReminder(),
+    '1w': createEmptyReminder(),
   };
 }
 
@@ -276,6 +337,10 @@ export function buildDefaultReminderEmail(
       '2m': '2 個月前',
       '1_5m': '1.5 個月前（6 週）',
       '1m': '1 個月前',
+      '4w': '4 週前',
+      '3w': '3 週前',
+      '2w': '2 週前',
+      '1w': '1 週前',
     };
     const label = zhMilestoneLabel[milestone];
     const roleLabel =
@@ -362,6 +427,7 @@ export function createSeedProjects(): IRBProject[] {
       id: 'seed-prj-0005',
       protocolCode: 'PRJ-0005',
       title: 'Pediatric Nutrition Analysis',
+      projectCategory: '觀察性研究',
       status: 'Approved / Active',
       responsibleName: 'Diana Evans',
       responsibleEmail: 'diana@university.edu',
@@ -377,6 +443,10 @@ export function createSeedProjects(): IRBProject[] {
         '2m': { sent: true, sentAt: past25, sentTo: 'diana@university.edu' },
         '1_5m': { sent: false, sentAt: null, sentTo: null },
         '1m': { sent: false, sentAt: null, sentTo: null },
+        '4w': { sent: false, sentAt: null, sentTo: null },
+        '3w': { sent: false, sentAt: null, sentTo: null },
+        '2w': { sent: false, sentAt: null, sentTo: null },
+        '1w': { sent: false, sentAt: null, sentTo: null },
       },
       updatedAt: nowIso,
     },
@@ -384,6 +454,7 @@ export function createSeedProjects(): IRBProject[] {
       id: 'seed-prj-0001',
       protocolCode: 'PRJ-0001',
       title: 'Neural Correlates of Memory',
+      projectCategory: '新醫療器材',
       status: 'Approved / Active',
       responsibleName: 'Dr. Alice Smith',
       responsibleEmail: 'alice@university.edu',
@@ -399,6 +470,10 @@ export function createSeedProjects(): IRBProject[] {
         '2m': { sent: false, sentAt: null, sentTo: null },
         '1_5m': { sent: false, sentAt: null, sentTo: null },
         '1m': { sent: false, sentAt: null, sentTo: null },
+        '4w': { sent: false, sentAt: null, sentTo: null },
+        '3w': { sent: false, sentAt: null, sentTo: null },
+        '2w': { sent: false, sentAt: null, sentTo: null },
+        '1w': { sent: false, sentAt: null, sentTo: null },
       },
       updatedAt: nowIso,
     },
@@ -406,6 +481,7 @@ export function createSeedProjects(): IRBProject[] {
       id: 'seed-prj-0006',
       protocolCode: 'PRJ-0006',
       title: 'Exercise and Aging Project',
+      projectCategory: '觀察性研究',
       status: 'Approved / Active',
       responsibleName: 'Frank Wright',
       responsibleEmail: 'frank@university.edu',
@@ -421,6 +497,10 @@ export function createSeedProjects(): IRBProject[] {
         '2m': { sent: false, sentAt: null, sentTo: null },
         '1_5m': { sent: false, sentAt: null, sentTo: null },
         '1m': { sent: false, sentAt: null, sentTo: null },
+        '4w': { sent: false, sentAt: null, sentTo: null },
+        '3w': { sent: false, sentAt: null, sentTo: null },
+        '2w': { sent: false, sentAt: null, sentTo: null },
+        '1w': { sent: false, sentAt: null, sentTo: null },
       },
       updatedAt: nowIso,
     },
@@ -428,6 +508,7 @@ export function createSeedProjects(): IRBProject[] {
       id: 'seed-prj-0002',
       protocolCode: 'PRJ-0002',
       title: 'Behavioral Study on Sleep Patterns',
+      projectCategory: '觀察性研究',
       status: 'Approved / Active',
       responsibleName: 'Bob Johnson',
       responsibleEmail: 'bob@university.edu',
@@ -444,6 +525,7 @@ export function createSeedProjects(): IRBProject[] {
       id: 'seed-prj-0003',
       protocolCode: 'PRJ-0003',
       title: 'Cognitive Load in Virtual Reality',
+      projectCategory: '新醫療器材',
       status: 'Under Review',
       responsibleName: 'Charlie Davis',
       responsibleEmail: 'charlie@university.edu',
@@ -460,6 +542,7 @@ export function createSeedProjects(): IRBProject[] {
       id: 'seed-prj-0004',
       protocolCode: 'PRJ-0004',
       title: 'Longitudinal Stress Survey',
+      projectCategory: '其他',
       status: 'Preparation',
       responsibleName: 'Dr. Alice Smith',
       responsibleEmail: 'alice@university.edu',
@@ -541,6 +624,7 @@ export function sanitizeIRBProject(raw: unknown, fallbackIndex = 0): IRBProject 
       clampString(obj.protocolCode, 60) ||
       `PRJ-${String(fallbackIndex + 1).padStart(4, '0')}`,
     title,
+    projectCategory: normalizeProjectCategory(obj.projectCategory),
     status,
     responsibleName: clampString(obj.responsibleName, 160) || 'Unassigned',
     responsibleEmail: clampString(obj.responsibleEmail, 254),
@@ -556,6 +640,10 @@ export function sanitizeIRBProject(raw: unknown, fallbackIndex = 0): IRBProject 
       '2m': sanitizeReminderRecord(rawReminders['2m']),
       '1_5m': sanitizeReminderRecord(rawReminders['1_5m']),
       '1m': sanitizeReminderRecord(rawReminders['1m']),
+      '4w': sanitizeReminderRecord(rawReminders['4w']),
+      '3w': sanitizeReminderRecord(rawReminders['3w']),
+      '2w': sanitizeReminderRecord(rawReminders['2w']),
+      '1w': sanitizeReminderRecord(rawReminders['1w']),
     },
     updatedAt: clampString(obj.updatedAt, 64) || new Date().toISOString(),
   };

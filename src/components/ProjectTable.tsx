@@ -17,6 +17,8 @@ import {
   getMilestoneState,
   getMilestoneTargetDate,
   getVisibleMilestones,
+  MONTHLY_MILESTONES,
+  WEEKLY_MILESTONES,
 } from '../utils/irbHelpers';
 import { useLanguage } from '../i18n/LanguageContext';
 
@@ -81,10 +83,10 @@ export function ProjectTable({
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[1080px] border-collapse text-left">
+        <table className="w-full min-w-[940px] border-collapse text-left">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-              <th scope="col" className="min-w-[280px] py-3.5 pr-3 pl-5">
+              <th scope="col" className="min-w-[260px] py-3.5 pr-3 pl-5">
                 {t.table.colProjectNameAndId.connector ? (
                   <>
                     {t.table.colProjectNameAndId.main}{' '}
@@ -105,9 +107,6 @@ export function ProjectTable({
               </th>
               <th scope="col" className="w-[1%] px-3 py-3.5 whitespace-nowrap">
                 {t.table.colProfessor}
-              </th>
-              <th scope="col" className="w-[1%] px-2.5 py-3.5 whitespace-nowrap">
-                {t.table.colPiRole}
               </th>
               <th scope="col" className="w-[1%] px-3 py-3.5 whitespace-nowrap">
                 <button
@@ -140,6 +139,12 @@ export function ProjectTable({
             {projects.map((project) => {
               const daysRemaining = getDaysRemaining(project.expirationDate);
               const visibleMilestones = getVisibleMilestones(project);
+              const monthlyRow = MONTHLY_MILESTONES.filter((m) =>
+                visibleMilestones.includes(m)
+              );
+              const weeklyRow = WEEKLY_MILESTONES.filter((m) =>
+                visibleMilestones.includes(m)
+              );
               const isApprovedWithDate =
                 project.status === 'Approved / Active' && Boolean(project.expirationDate);
 
@@ -168,13 +173,97 @@ export function ProjectTable({
                   ? 'text-blue-700 bg-blue-50/90'
                   : 'text-slate-700 bg-slate-100';
 
+              const renderMilestoneChip = (milestone: ReminderMilestone) => {
+                const state = getMilestoneState(project, milestone);
+                const record = project.reminders[milestone];
+                const targetDate = getMilestoneTargetDate(
+                  project.expirationDate,
+                  milestone
+                );
+                const fullLabel = t.milestoneFullLabels[milestone];
+                const compactLabel = t.milestoneCompactLabels[milestone];
+
+                if (state === 'sent') {
+                  const tooltip = record?.sentAt
+                    ? `${fullLabel} · ${t.table.sentTooltipWithDate(
+                        formatShortTimestamp(record.sentAt, language)
+                      )}`
+                    : `${fullLabel} · ${t.table.sentTooltipNoDate}`;
+
+                  return (
+                    <button
+                      key={milestone}
+                      type="button"
+                      onClick={() => onOpenReminder(project, milestone)}
+                      title={tooltip}
+                      aria-label={`${fullLabel}: ${t.table.sent}`}
+                      className="inline-flex h-6 items-center justify-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-semibold text-emerald-700 tabular-nums-mono transition-colors hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-600 whitespace-nowrap"
+                    >
+                      <Check
+                        className="h-3 w-3 shrink-0 stroke-[2.5]"
+                        aria-hidden="true"
+                      />
+                      <span>{compactLabel}</span>
+                    </button>
+                  );
+                }
+
+                if (state === 'due') {
+                  const isUrgent =
+                    milestone === '1m' ||
+                    milestone === '1_5m' ||
+                    milestone === '4w' ||
+                    milestone === '3w' ||
+                    milestone === '2w' ||
+                    milestone === '1w' ||
+                    (daysRemaining !== null && daysRemaining <= 30);
+
+                  return (
+                    <button
+                      key={milestone}
+                      type="button"
+                      onClick={() => onOpenReminder(project, milestone)}
+                      title={t.table.dueTooltip(fullLabel)}
+                      aria-label={`${fullLabel}: ${t.table.remindToSend}`}
+                      className={`inline-flex h-6 items-center justify-center gap-1 rounded-md border px-2 text-[11px] font-semibold tabular-nums-mono transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-600 whitespace-nowrap ${
+                        isUrgent
+                          ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100'
+                          : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                      }`}
+                    >
+                      <Mail className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>{compactLabel}</span>
+                    </button>
+                  );
+                }
+
+                const upcomingTooltip = targetDate
+                  ? `${fullLabel} · ${t.table.upcomingTooltipWithDate(
+                      formatDisplayDate(formatLocalIsoDate(targetDate), language)
+                    )}`
+                  : `${fullLabel} · ${t.table.upcomingTooltipNoDate}`;
+
+                return (
+                  <button
+                    key={milestone}
+                    type="button"
+                    onClick={() => onOpenReminder(project, milestone)}
+                    title={upcomingTooltip}
+                    aria-label={`${fullLabel}: ${t.table.upcoming}`}
+                    className="inline-flex h-6 items-center justify-center rounded-md border border-slate-200 bg-slate-50/60 px-2 text-[11px] font-medium text-slate-400 tabular-nums-mono transition-colors hover:border-indigo-300 hover:bg-indigo-50/70 hover:text-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-600 whitespace-nowrap"
+                  >
+                    <span>{compactLabel}</span>
+                  </button>
+                );
+              };
+
               return (
                 <tr
                   key={project.id}
                   className="transition-colors duration-150 hover:bg-slate-50/70"
                 >
                   {/* PROJECT NAME and ID */}
-                  <td className="min-w-[280px] py-4 pr-3 pl-5 align-middle">
+                  <td className="min-w-[260px] py-4 pr-3 pl-5 align-middle">
                     <div>
                       <p className="text-sm leading-snug font-semibold break-words text-slate-900">
                         {project.title}
@@ -226,19 +315,6 @@ export function ProjectTable({
                     )}
                   </td>
 
-                  {/* PI ROLE */}
-                  <td className="w-[1%] px-2.5 py-4 align-middle whitespace-nowrap">
-                    <span
-                      className={`inline-block rounded-md border px-2 py-0.5 text-xs font-semibold ${
-                        project.piRole === 'PI'
-                          ? 'border-slate-300 bg-white text-slate-800'
-                          : 'border-slate-200 bg-slate-50 text-slate-600'
-                      }`}
-                    >
-                      {t.roleShortLabels[project.piRole]}
-                    </span>
-                  </td>
-
                   {/* EXPIRATION */}
                   <td className="w-[1%] px-3 py-4 align-middle whitespace-nowrap">
                     {project.expirationDate ? (
@@ -267,99 +343,24 @@ export function ProjectTable({
                     )}
                   </td>
 
-                  {/* AUTOMATED REMINDERS (Single-Line 5-Step Strip) */}
-                  <td className="w-[1%] px-3 py-3.5 align-middle whitespace-nowrap">
+                  {/* AUTOMATED REMINDERS (Two-Row Layout: Monthly 6M–1M + Weekly 4W–1W) */}
+                  <td className="w-[1%] px-3 py-3 align-middle whitespace-nowrap">
                     {visibleMilestones.length > 0 ? (
                       <div
-                        className="inline-flex items-center gap-1"
+                        className="inline-flex flex-col gap-1.5"
                         role="group"
                         aria-label={t.table.colReminders}
                       >
-                        {visibleMilestones.map((milestone) => {
-                          const state = getMilestoneState(project, milestone);
-                          const record = project.reminders[milestone];
-                          const targetDate = getMilestoneTargetDate(
-                            project.expirationDate,
-                            milestone
-                          );
-                          const fullLabel = t.milestoneFullLabels[milestone];
-                          const compactLabel = t.milestoneCompactLabels[milestone];
-
-                          if (state === 'sent') {
-                            const tooltip = record.sentAt
-                              ? `${fullLabel} · ${t.table.sentTooltipWithDate(
-                                  formatShortTimestamp(record.sentAt, language)
-                                )}`
-                              : `${fullLabel} · ${t.table.sentTooltipNoDate}`;
-
-                            return (
-                              <button
-                                key={milestone}
-                                type="button"
-                                onClick={() => onOpenReminder(project, milestone)}
-                                title={tooltip}
-                                aria-label={`${fullLabel}: ${t.table.sent}`}
-                                className="inline-flex h-7 items-center justify-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 text-xs font-semibold text-emerald-700 tabular-nums-mono transition-colors hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-600 whitespace-nowrap"
-                              >
-                                <Check
-                                  className="h-3 w-3 shrink-0 stroke-[2.5]"
-                                  aria-hidden="true"
-                                />
-                                <span>{compactLabel}</span>
-                              </button>
-                            );
-                          }
-
-                          if (state === 'due') {
-                            const isUrgent =
-                              milestone === '1m' ||
-                              milestone === '1_5m' ||
-                              (daysRemaining !== null && daysRemaining <= 30);
-
-                            return (
-                              <button
-                                key={milestone}
-                                type="button"
-                                onClick={() => onOpenReminder(project, milestone)}
-                                title={t.table.dueTooltip(fullLabel)}
-                                aria-label={`${fullLabel}: ${t.table.remindToSend}`}
-                                className={`inline-flex h-7 items-center justify-center gap-1 rounded-md border px-2 text-xs font-semibold tabular-nums-mono transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-600 whitespace-nowrap ${
-                                  isUrgent
-                                    ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100'
-                                    : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
-                                }`}
-                              >
-                                <Mail
-                                  className="h-3 w-3 shrink-0"
-                                  aria-hidden="true"
-                                />
-                                <span>{compactLabel}</span>
-                              </button>
-                            );
-                          }
-
-                          const upcomingTooltip = targetDate
-                            ? `${fullLabel} · ${t.table.upcomingTooltipWithDate(
-                                formatDisplayDate(
-                                  formatLocalIsoDate(targetDate),
-                                  language
-                                )
-                              )}`
-                            : `${fullLabel} · ${t.table.upcomingTooltipNoDate}`;
-
-                          return (
-                            <button
-                              key={milestone}
-                              type="button"
-                              onClick={() => onOpenReminder(project, milestone)}
-                              title={upcomingTooltip}
-                              aria-label={`${fullLabel}: ${t.table.upcoming}`}
-                              className="inline-flex h-7 items-center justify-center rounded-md border border-slate-200 bg-slate-50/60 px-2 text-xs font-medium text-slate-400 tabular-nums-mono transition-colors hover:border-indigo-300 hover:bg-indigo-50/70 hover:text-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-600 whitespace-nowrap"
-                            >
-                              <span>{compactLabel}</span>
-                            </button>
-                          );
-                        })}
+                        {monthlyRow.length > 0 && (
+                          <div className="inline-flex items-center gap-1">
+                            {monthlyRow.map(renderMilestoneChip)}
+                          </div>
+                        )}
+                        {weeklyRow.length > 0 && (
+                          <div className="inline-flex items-center gap-1">
+                            {weeklyRow.map(renderMilestoneChip)}
+                          </div>
+                        )}
                       </div>
                     ) : isApprovedWithDate ? (
                       <div className="flex items-center gap-3 whitespace-nowrap">

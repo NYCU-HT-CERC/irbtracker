@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Trash2, X } from 'lucide-react';
+import { Loader2, Plus, Trash2, X } from 'lucide-react';
 import {
+  CustomCategoryRecord,
   IRBProject,
   IRBStatus,
   PIRole,
@@ -9,6 +10,8 @@ import {
 } from '../types/irb';
 import {
   createDefaultReminders,
+  DEFAULT_PROJECT_CATEGORIES,
+  formatProjectCategory,
   formatShortTimestamp,
   inferNameFromEmail,
   MILESTONE_ORDER,
@@ -26,6 +29,10 @@ interface ProjectFormModalProps {
   suggestedCode: string;
   knownResponsibles?: KnownResponsible[];
   knownProfessors?: KnownResponsible[];
+  availableCategories?: string[];
+  customCategoryRecords?: CustomCategoryRecord[];
+  onAddCategory?: (name: string) => Promise<string | null>;
+  onDeleteCategory?: (categoryId: string) => Promise<void>;
   onClose: () => void;
   onSave: (project: IRBProject) => void;
   onDelete?: (projectId: string) => void;
@@ -45,6 +52,10 @@ export function ProjectFormModal({
   suggestedCode,
   knownResponsibles = [],
   knownProfessors = [],
+  availableCategories = [...DEFAULT_PROJECT_CATEGORIES],
+  customCategoryRecords = [],
+  onAddCategory,
+  onDeleteCategory,
   onClose,
   onSave,
   onDelete,
@@ -53,6 +64,13 @@ export function ProjectFormModal({
 
   const [title, setTitle] = useState('');
   const [protocolCode, setProtocolCode] = useState('');
+  const [projectCategory, setProjectCategory] = useState('');
+  const [addingCategoryOpen, setAddingCategoryOpen] = useState(false);
+  const [newCategoryInput, setNewCategoryInput] = useState('');
+  const [categoryError, setCategoryError] = useState<string | null>(null);
+  const [savingCategory, setSavingCategory] = useState(false);
+  const [deletingCategoryId, setDeletingCategoryId] = useState<string | null>(null);
+
   const [status, setStatus] = useState<IRBStatus>('Approved / Active');
   const [piRole, setPiRole] = useState<PIRole>('PI');
   const [responsibleName, setResponsibleName] = useState('');
@@ -73,6 +91,7 @@ export function ProjectFormModal({
     if (editingProject) {
       setTitle(editingProject.title);
       setProtocolCode(editingProject.protocolCode);
+      setProjectCategory(editingProject.projectCategory ?? '');
       setStatus(editingProject.status);
       setPiRole(editingProject.piRole);
       setResponsibleName(editingProject.responsibleName);
@@ -82,16 +101,21 @@ export function ProjectFormModal({
       setExpirationDate(editingProject.expirationDate ?? '');
       setApprovalDate(editingProject.approvalDate ?? '');
       setNotes(editingProject.notes);
-      setReminders({
-        '6m': { ...editingProject.reminders['6m'] },
-        '3m': { ...editingProject.reminders['3m'] },
-        '2m': { ...editingProject.reminders['2m'] },
-        '1_5m': { ...editingProject.reminders['1_5m'] },
-        '1m': { ...editingProject.reminders['1m'] },
-      });
+      const defaults = createDefaultReminders();
+      setReminders(
+        Object.fromEntries(
+          MILESTONE_ORDER.map((m) => [
+            m,
+            editingProject.reminders?.[m]
+              ? { ...editingProject.reminders[m] }
+              : { ...defaults[m] },
+          ])
+        ) as Record<ReminderMilestone, ReminderRecord>
+      );
     } else {
       setTitle('');
       setProtocolCode(suggestedCode);
+      setProjectCategory('');
       setStatus('Approved / Active');
       setPiRole('PI');
       setResponsibleName('');
@@ -103,6 +127,9 @@ export function ProjectFormModal({
       setNotes('');
       setReminders(createDefaultReminders());
     }
+    setAddingCategoryOpen(false);
+    setNewCategoryInput('');
+    setCategoryError(null);
     setError(null);
     setConfirmingDelete(false);
   }, [isOpen, editingProject, suggestedCode]);
@@ -213,10 +240,64 @@ export function ProjectFormModal({
     });
   };
 
+  const handleCreateCustomCategory = async () => {
+    const cleaned = newCategoryInput.trim().slice(0, 100);
+    setCategoryError(null);
+    if (!cleaned) {
+      setCategoryError(t.projectForm.errCategoryEmpty);
+      return;
+    }
+    const alreadyExists = availableCategories.some(
+      (cat) => cat.trim().toLowerCase() === cleaned.toLowerCase()
+    );
+    if (alreadyExists) {
+      setCategoryError(t.projectForm.errCategoryExists);
+      return;
+    }
+
+    if (!onAddCategory) {
+      setProjectCategory(cleaned);
+      setNewCategoryInput('');
+      setAddingCategoryOpen(false);
+      return;
+    }
+
+    setSavingCategory(true);
+    try {
+      const savedName = await onAddCategory(cleaned);
+      if (savedName) {
+        setProjectCategory(savedName);
+        setNewCategoryInput('');
+        setAddingCategoryOpen(false);
+      }
+    } catch {
+      setCategoryError(t.projectForm.errCategorySaveFailed);
+    } finally {
+      setSavingCategory(false);
+    }
+  };
+
+  const handleRemoveCustomCategory = async (cat: CustomCategoryRecord) => {
+    if (!onDeleteCategory) return;
+    setDeletingCategoryId(cat.id);
+    setCategoryError(null);
+    try {
+      await onDeleteCategory(cat.id);
+      if (projectCategory === cat.name) {
+        setProjectCategory('');
+      }
+    } catch {
+      setCategoryError(t.projectForm.errCategorySaveFailed);
+    } finally {
+      setDeletingCategoryId(null);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedTitle = title.trim();
     const trimmedCode = protocolCode.trim() || suggestedCode;
+    const trimmedCategory = projectCategory.trim();
     const trimmedResp = responsibleName.trim();
     const trimmedEmail = responsibleEmail.trim();
     const trimmedProfName = professorName.trim();
@@ -249,6 +330,7 @@ export function ProjectFormModal({
         `prj-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       protocolCode: trimmedCode,
       title: trimmedTitle,
+      projectCategory: trimmedCategory,
       status,
       piRole,
       responsibleName: trimmedResp,
@@ -401,6 +483,119 @@ export function ProjectFormModal({
                   })}
                 </div>
               </div>
+            </div>
+
+            {/* Project Category (計畫類別) + Inline Add Custom Category */}
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="irb-category"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  {t.projectForm.projectCategory}{' '}
+                  <span className="font-normal text-slate-400">{t.optional}</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddingCategoryOpen((prev) => !prev);
+                    setCategoryError(null);
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 transition-colors hover:text-indigo-700 hover:underline"
+                >
+                  {addingCategoryOpen ? t.cancel : t.projectForm.addCategoryBtn}
+                </button>
+              </div>
+              <select
+                id="irb-category"
+                value={projectCategory}
+                onChange={(e) => setProjectCategory(e.target.value)}
+                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+              >
+                <option value="">{t.projectForm.categoryPlaceholder}</option>
+                {availableCategories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {formatProjectCategory(cat, language)}
+                  </option>
+                ))}
+              </select>
+
+              {addingCategoryOpen && (
+                <div className="mt-2.5 space-y-2.5 rounded-lg border border-indigo-200/80 bg-indigo-50/40 p-3">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      maxLength={100}
+                      value={newCategoryInput}
+                      onChange={(e) => {
+                        setNewCategoryInput(e.target.value);
+                        setCategoryError(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          void handleCreateCustomCategory();
+                        }
+                      }}
+                      placeholder={t.projectForm.newCategoryPlaceholder}
+                      className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void handleCreateCustomCategory()}
+                      disabled={savingCategory}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 disabled:bg-slate-300 whitespace-nowrap"
+                    >
+                      {savingCategory ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          {t.projectForm.addingCategory}
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="h-3.5 w-3.5" />
+                          {t.projectForm.confirmAddCategory}
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {categoryError && (
+                    <p className="text-xs text-red-600">{categoryError}</p>
+                  )}
+
+                  {customCategoryRecords.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      <span className="text-[11px] font-medium text-slate-500">
+                        {t.projectForm.manageCustomCategories}
+                      </span>
+                      {customCategoryRecords.map((rec) => (
+                        <span
+                          key={rec.id}
+                          className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                        >
+                          <span>{rec.name}</span>
+                          {onDeleteCategory && (
+                            <button
+                              type="button"
+                              onClick={() => void handleRemoveCustomCategory(rec)}
+                              disabled={deletingCategoryId === rec.id}
+                              aria-label={`${t.projectForm.removeCategoryAria}: ${rec.name}`}
+                              className="rounded p-0.5 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
+                            >
+                              {deletingCategoryId === rec.id ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <X className="h-3 w-3" />
+                              )}
+                            </button>
+                          )}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

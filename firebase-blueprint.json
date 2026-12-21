@@ -97,6 +97,11 @@
           "maxLength": 500,
           "description": "Research study title."
         },
+        "projectCategory": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Project category (e.g., 觀察性研究, 新醫療器材, 其他, or user-added custom category)."
+        },
         "status": {
           "type": "string",
           "enum": ["Approved / Active", "Under Review", "Preparation"],
@@ -145,7 +150,7 @@
         },
         "reminders": {
           "type": "object",
-          "description": "Map of 6m, 3m, 2m, 1_5m, and 1m reminder delivery states."
+          "description": "Map of 6m, 3m, 2m, 1_5m, 1m, 4w, 3w, 2w, and 1w reminder delivery states."
         },
         "createdAt": {
           "type": "string",
@@ -258,6 +263,32 @@
         "createdBy",
         "createdAt"
       ]
+    },
+    "ProjectCategory": {
+      "title": "ProjectCategory",
+      "description": "Custom IRB project category created by a Principal Investigator.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owning PI."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Display name of the custom project category."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of category creation."
+        }
+      },
+      "required": ["ownerId", "name", "createdAt"]
     }
   },
   "firestore": {
@@ -272,6 +303,12 @@
         "$ref": "#/entities/IRBProject"
       },
       "description": "Private IRB projects subcollection strictly isolated per PI."
+    },
+    "/piProfiles/{userId}/categories/{categoryId}": {
+      "schema": {
+        "$ref": "#/entities/ProjectCategory"
+      },
+      "description": "Custom project categories created by the owning PI."
     },
     "/admins/{adminId}": {
       "schema": {

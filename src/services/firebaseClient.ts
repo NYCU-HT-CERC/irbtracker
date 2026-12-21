@@ -34,6 +34,7 @@ import {
 import firebaseConfig from '../../firebase-applet-config.json';
 import {
   AdminCreatedAccountRecord,
+  CustomCategoryRecord,
   IRBProject,
   PIConsentProfile,
   ReminderMilestone,
@@ -554,6 +555,10 @@ function serializeRemindersForFirestore(
     '2m': cleanRec(reminders['2m']),
     '1_5m': cleanRec(reminders['1_5m']),
     '1m': cleanRec(reminders['1m']),
+    '4w': cleanRec(reminders['4w']),
+    '3w': cleanRec(reminders['3w']),
+    '2w': cleanRec(reminders['2w']),
+    '1w': cleanRec(reminders['1w']),
   };
 }
 
@@ -561,6 +566,7 @@ function serializeProjectPayload(uid: string, project: IRBProject, isCreate: boo
   const base = {
     protocolCode: project.protocolCode.trim().slice(0, 60) || 'PRJ-0001',
     title: project.title.trim().slice(0, 500),
+    projectCategory: (project.projectCategory ?? '').trim().slice(0, 100),
     status: project.status,
     responsibleName: project.responsibleName.trim().slice(0, 160) || 'Unassigned',
     responsibleEmail: project.responsibleEmail.trim().slice(0, 254),
@@ -675,6 +681,7 @@ export function subscribeToPIProjects(
             id: docSnap.id,
             protocolCode: data.protocolCode,
             title: data.title,
+            projectCategory: data.projectCategory,
             status: data.status,
             responsibleName: data.responsibleName,
             responsibleEmail: data.responsibleEmail,
@@ -848,3 +855,73 @@ export async function batchMergePIProjects(
     handleFirestoreError(err, OperationType.WRITE, path);
   }
 }
+
+// --- Firestore Per-PI Custom Project Categories CRUD ---
+export async function fetchPICustomCategories(
+  uid: string
+): Promise<CustomCategoryRecord[]> {
+  const path = `piProfiles/${uid}/categories`;
+  try {
+    const q = query(
+      collection(db, 'piProfiles', uid, 'categories'),
+      where('ownerId', '==', uid),
+      limit(100)
+    );
+    const snapshot = await getDocs(q);
+    const list: CustomCategoryRecord[] = [];
+    for (const docSnap of snapshot.docs) {
+      const data = docSnap.data();
+      const name = typeof data.name === 'string' ? data.name.trim().slice(0, 100) : '';
+      if (!name) continue;
+      const createdAt =
+        data.createdAt instanceof Timestamp
+          ? data.createdAt.toDate().toISOString()
+          : typeof data.createdAt === 'string'
+          ? data.createdAt
+          : '';
+      list.push({ id: docSnap.id, name, createdAt });
+    }
+    return list.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function createPICustomCategoryDoc(
+  uid: string,
+  name: string
+): Promise<CustomCategoryRecord> {
+  const cleaned = name.trim().slice(0, 100);
+  if (!cleaned) {
+    throw new Error('Category name cannot be empty.');
+  }
+  const docId = makeSafeDocId(
+    `cat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  );
+  const path = `piProfiles/${uid}/categories/${docId}`;
+  const nowIso = new Date().toISOString();
+  try {
+    await setDoc(doc(db, 'piProfiles', uid, 'categories', docId), {
+      ownerId: uid,
+      name: cleaned,
+      createdAt: serverTimestamp(),
+    });
+    return { id: docId, name: cleaned, createdAt: nowIso };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function deletePICustomCategoryDoc(
+  uid: string,
+  categoryId: string
+): Promise<void> {
+  const docId = makeSafeDocId(categoryId);
+  const path = `piProfiles/${uid}/categories/${docId}`;
+  try {
+    await deleteDoc(doc(db, 'piProfiles', uid, 'categories', docId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+

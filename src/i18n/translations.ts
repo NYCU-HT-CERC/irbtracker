@@ -120,8 +120,10 @@ export interface Translations {
     allProjects: string;
     allRoles: string;
     allResponsible: string;
+    allCategories: string;
     filterByRoleAria: string;
     filterByResponsibleAria: string;
+    filterByCategoryAria: string;
     searchPlaceholder: string;
     searchAria: string;
   };
@@ -129,6 +131,7 @@ export interface Translations {
   // Table
   table: {
     colProjectNameAndId: { main: string; connector?: string; idPart?: string };
+    colCategory: string;
     colStatus: string;
     colResponsible: string;
     colProfessor: string;
@@ -181,6 +184,17 @@ export interface Translations {
     projectName: string;
     projectNamePlaceholder: string;
     protocolId: string;
+    projectCategory: string;
+    categoryPlaceholder: string;
+    addCategoryBtn: string;
+    newCategoryPlaceholder: string;
+    confirmAddCategory: string;
+    addingCategory: string;
+    manageCustomCategories: string;
+    removeCategoryAria: string;
+    errCategoryEmpty: string;
+    errCategoryExists: string;
+    errCategorySaveFailed: string;
     irbStatus: string;
     piRoleOnProject: string;
     responsiblePerson: string;
@@ -453,6 +467,10 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       '2m': '2 M',
       '1_5m': '1.5 M',
       '1m': '1 M',
+      '4w': '4 W',
+      '3w': '3 W',
+      '2w': '2 W',
+      '1w': '1 W',
     },
     milestoneCompactLabels: {
       '6m': '6M',
@@ -460,6 +478,10 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       '2m': '2M',
       '1_5m': '1.5M',
       '1m': '1M',
+      '4w': '4W',
+      '3w': '3W',
+      '2w': '2W',
+      '1w': '1W',
     },
     milestoneFullLabels: {
       '6m': '6 Month',
@@ -467,13 +489,17 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       '2m': '2 Month',
       '1_5m': '1.5 Month (6 Weeks)',
       '1m': '1 Month',
+      '4w': '4 Weeks',
+      '3w': '3 Weeks',
+      '2w': '2 Weeks',
+      '1w': '1 Week',
     },
 
     portal: {
       heading: 'Principal Investigator Portal',
       headingPending: 'Complete PI Registration & Consent',
       subtitle:
-        'Track IRB submissions, monitor approval and expiration timelines, and send 6-, 3-, 2-, 1.5-, and 1-month renewal reminders to your research team in one private workspace.',
+        'Track IRB submissions, monitor approval and expiration timelines, and send monthly (6M–1M) and weekly (4W–1W) renewal reminders to your research team in one private workspace.',
       step1Title: '1. Sign In',
       step1Sub: 'Google or password',
       step2Title: '2. Consent Once',
@@ -481,7 +507,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       step3Title: '3. Private Hub',
       step3Sub: 'Only you see yours',
       badgeIsolated: 'Isolated per PI',
-      badgeAlerts: '6 / 3 / 2 / 1.5 / 1 M Alerts',
+      badgeAlerts: '6M–1M & 4W–1W Alerts',
       badgeBackup: 'Drive & CSV Backup',
       signInWithGoogle: 'Continue with Google',
       openingGoogle: 'Opening Google Sign-In...',
@@ -524,7 +550,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       consent1Title: 'IRB Protocol Metadata:',
       consent1Body:
         'I consent to provide administrative IRB protocol details (titles, IDs, PI/Co-PI roles, status, expiration dates, and assistant contacts) for private portfolio tracking.',
-      consent2Title: '6-, 3-, 2-, 1.5-, and 1-Month Renewal Alerts:',
+      consent2Title: 'Monthly (6M–1M) & Weekly (4W–1W) Renewal Alerts:',
       consent2Body:
         'I authorize tracking renewal timelines and preparing advance reminder emails for study assistants.',
       consent3Title: 'Private Cloud Isolation & Non-PHI Boundary:',
@@ -569,14 +595,17 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       allProjects: 'All Projects',
       allRoles: 'All Roles',
       allResponsible: 'All Assistants',
+      allCategories: 'All Categories',
       filterByRoleAria: 'Filter by role',
       filterByResponsibleAria: 'Filter by assistant',
-      searchPlaceholder: 'Search project, ID, assistant, or professor...',
+      filterByCategoryAria: 'Filter by category',
+      searchPlaceholder: 'Search project, ID, category, assistant, or professor...',
       searchAria: 'Search IRB projects',
     },
 
     table: {
       colProjectNameAndId: { main: 'PROJECT NAME', connector: 'and', idPart: 'ID' },
+      colCategory: 'Category',
       colStatus: 'Status',
       colResponsible: 'Assistant',
       colProfessor: 'Professor',
@@ -590,7 +619,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       emptyFilteredBody:
         'Adjust your status selection, role filter, or search query to see other protocols.',
       emptyInitialBody:
-        'Add your first IRB protocol to start tracking approval status, expiration dates, and 6-, 3-, 2-, 1.5-, and 1-month renewal reminders.',
+        'Add your first IRB protocol to start tracking approval status, expiration dates, and monthly (6M–1M) / weekly (4W–1W) renewal reminders.',
       resetFilters: 'Reset Filters',
       daysOverdue: (days) => `${days} days overdue`,
       expiresToday: 'Expires today',
@@ -632,6 +661,17 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       projectNamePlaceholder:
         'Enter the full IRB protocol title (e.g., Pediatric Nutrition Analysis Across Outpatient Clinics)...',
       protocolId: 'Protocol ID',
+      projectCategory: 'Category',
+      categoryPlaceholder: 'Select category...',
+      addCategoryBtn: '+ Add category',
+      newCategoryPlaceholder: 'e.g., Clinical Trial or Genetic Study',
+      confirmAddCategory: 'Add',
+      addingCategory: 'Adding...',
+      manageCustomCategories: 'Added categories:',
+      removeCategoryAria: 'Remove custom category',
+      errCategoryEmpty: 'Please enter a category name.',
+      errCategoryExists: 'This category is already in the list.',
+      errCategorySaveFailed: 'Could not save category. Please try again.',
       irbStatus: 'IRB Status',
       piRoleOnProject: 'Role',
       responsiblePerson: 'Assistant',
@@ -647,7 +687,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       notes: 'IRB Decision & Renewal Notes',
       notesPlaceholder:
         'Add IRB decision timeline details, amendment notes, or submission requirements...',
-      reminderStatusTitle: 'Reminder Delivery Status (6 M / 3 M / 2 M / 1.5 M / 1 M)',
+      reminderStatusTitle: 'Reminder Delivery Status (6M–1M / 4W–1W)',
       reminderStatusHint:
         'Toggle manually if a reminder was sent outside the app or needs to be reset.',
       sentOn: (date) => `Sent ${date}`,
@@ -665,7 +705,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       errInvalidProfEmail:
         'Please enter a valid email address for the professor.',
       errExpirationRequired:
-        'Approved / Active projects require an IRB Expiration Date to calculate 6-, 3-, 2-, 1.5-, and 1-month renewal reminders.',
+        'Approved / Active projects require an IRB Expiration Date to calculate 6M–1M and 4W–1W renewal reminders.',
     },
 
     reminderModal: {
@@ -743,11 +783,11 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       loadFromDrive: 'Load from Google Drive',
       csvSectionTitle: 'CSV Export & Import Backup',
       csvSectionDesc:
-        'Download all protocols, PI roles, expiration dates, and 6/3/2/1.5/1-month reminder statuses as a spreadsheet-ready CSV file, or import a CSV backup.',
+        'Download all protocols, categories, expiration dates, and monthly (6M–1M) / weekly (4W–1W) reminder statuses as a spreadsheet-ready CSV file, or import a CSV backup.',
       exportCsv: (count) => `Export CSV (${count})`,
       downloadEmptyCsv: 'Download Empty CSV Template',
       importCsv: 'Import CSV File',
-      csvRefSummary: 'CSV Column Reference (21 columns for empty database template)',
+      csvRefSummary: 'CSV Column Reference (30 columns for empty database template)',
       csvRefColHeader: 'Column Header',
       csvRefColRequired: 'Required',
       csvRefColFormat: 'Expected Format / Values',
@@ -788,17 +828,18 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       csvColumns: [
         { column: 'protocolCode', required: false, format: 'e.g. PRJ-0001 (auto-generated if blank)' },
         { column: 'title', required: true, format: 'Project name / study title' },
+        { column: 'projectCategory', required: false, format: '觀察性研究 | 新醫療器材 | 其他 (or custom)' },
         { column: 'status', required: false, format: 'Approved / Active | Under Review | Preparation' },
         { column: 'piRole', required: false, format: 'PI | Co-PI' },
         { column: 'responsibleName', required: false, format: 'Assistant name' },
-        { column: 'responsibleEmail', required: false, format: 'Assistant email for 6 / 3 / 2 / 1.5 / 1-month reminders' },
+        { column: 'responsibleEmail', required: false, format: 'Assistant email for 6M–1M and 4W–1W reminders' },
         { column: 'professorName', required: false, format: 'Supervising professor name (optional)' },
         { column: 'professorEmail', required: false, format: "Professor's email (optional)" },
         { column: 'expirationDate', required: false, format: 'YYYY-MM-DD (blank if not approved yet)' },
         { column: 'approvalDate', required: false, format: 'YYYY-MM-DD (optional)' },
         { column: 'notes', required: false, format: 'IRB decision timeline or remarks' },
-        { column: 'reminder6mSent / 3m / 2m / 1_5m / 1m', required: false, format: 'true | false (defaults to false)' },
-        { column: 'reminder6mSentAt / 3m / 2m / 1_5m / 1m', required: false, format: 'ISO timestamp or blank' },
+        { column: 'reminder6mSent … 1m / 4w … 1w', required: false, format: 'true | false (defaults to false)' },
+        { column: 'reminder6mSentAt … 1m / 4w … 1w', required: false, format: 'ISO timestamp or blank' },
       ],
     },
 
@@ -818,9 +859,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       consent1Title: '1. IRB Protocol Metadata Registration',
       consent1Body:
         'I agree to provide administrative IRB tracking details—including protocol IDs, project titles, PI/Co-PI role, approval status, expiration dates, and study assistant contacts—for portfolio oversight.',
-      consent2Title: '2. 6-, 3-, 2-, 1.5-, and 1-Month Renewal Notifications',
+      consent2Title: '2. Monthly (6M–1M) & Weekly (4W–1W) Renewal Notifications',
       consent2Body:
-        'I consent to tracking advance 6-, 3-, 2-, 1.5-, and 1-month renewal milestones and preparing reminder emails for study assistants.',
+        'I consent to tracking advance monthly (6M–1M) and weekly (4W–1W) renewal milestones and preparing reminder emails for study assistants.',
       consent3Title: '3. Private Cloud Storage, Backup & Non-PHI Boundary',
       consent3Body:
         'I understand that records are stored privately under my PI account (and backed up to Google Drive or exported to CSV at my request), and I will not enter identifiable participant or patient health information (PHI) into this administrative tracker.',
@@ -946,6 +987,10 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       '2m': '2 個月',
       '1_5m': '1.5 個月',
       '1m': '1 個月',
+      '4w': '4 週',
+      '3w': '3 週',
+      '2w': '2 週',
+      '1w': '1 週',
     },
     milestoneCompactLabels: {
       '6m': '6月',
@@ -953,6 +998,10 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       '2m': '2月',
       '1_5m': '1.5月',
       '1m': '1月',
+      '4w': '4週',
+      '3w': '3週',
+      '2w': '2週',
+      '1w': '1週',
     },
     milestoneFullLabels: {
       '6m': '6 個月前',
@@ -960,13 +1009,17 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       '2m': '2 個月前',
       '1_5m': '1.5 個月前（6 週）',
       '1m': '1 個月前',
+      '4w': '4 週前',
+      '3w': '3 週前',
+      '2w': '2 週前',
+      '1w': '1 週前',
     },
 
     portal: {
       heading: '計畫主持人登入入口',
       headingPending: '完成計畫主持人註冊與同意書',
       subtitle:
-        '在專屬的私密空間中集中追蹤 IRB 送審進度、掌握核准與有效期限，並於到期前 6、3、2、1.5 及 1 個月提醒研究團隊辦理續審。',
+        '在專屬的私密空間中集中追蹤 IRB 送審進度、掌握核准與有效期限，並於到期前 6～1 個月及 4～1 週提醒研究團隊辦理續審。',
       step1Title: '1. 登入帳號',
       step1Sub: 'Google 或帳號密碼',
       step2Title: '2. 確認同意書',
@@ -974,7 +1027,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       step3Title: '3. 專屬工作區',
       step3Sub: '僅限本人檢視',
       badgeIsolated: '各主持人資料獨立隔離',
-      badgeAlerts: '6 / 3 / 2 / 1.5 / 1 個月提醒',
+      badgeAlerts: '6～1 個月＆4～1 週提醒',
       badgeBackup: 'Google 雲端硬碟與 CSV 備份',
       signInWithGoogle: '使用 Google 帳號繼續',
       openingGoogle: '正在開啟 Google 登入視窗...',
@@ -1015,7 +1068,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       consent1Title: 'IRB 計畫行政資訊登錄：',
       consent1Body:
         '本人同意於此私密工作區登錄研究計畫之 IRB 行政追蹤資訊（含計畫名稱、計畫編號、主持人／協同主持人角色、審查狀態、有效期限及助理聯絡資訊）。',
-      consent2Title: '6、3、2、1.5 與 1 個月續審提醒：',
+      consent2Title: '6～1 個月與 4～1 週續審提醒：',
       consent2Body:
         '本人同意系統依有效期限追蹤續審時程，並協助擬定提醒信件通知計畫助理。',
       consent3Title: '雲端資料隔離與非個人病歷資訊聲明：',
@@ -1058,14 +1111,17 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       allProjects: '全部計畫',
       allRoles: '全部角色',
       allResponsible: '全部助理',
+      allCategories: '全部計畫類別',
       filterByRoleAria: '依角色篩選',
       filterByResponsibleAria: '依助理篩選',
-      searchPlaceholder: '搜尋計畫名稱、編號、助理或指導教授...',
+      filterByCategoryAria: '依計畫類別篩選',
+      searchPlaceholder: '搜尋計畫名稱、編號、類別、助理或指導教授...',
       searchAria: '搜尋 IRB 計畫',
     },
 
     table: {
       colProjectNameAndId: { main: '計畫名稱與編號' },
+      colCategory: '計畫類別',
       colStatus: '狀態',
       colResponsible: '助理',
       colProfessor: '指導教授',
@@ -1079,7 +1135,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       emptyFilteredBody:
         '請調整狀態分類、角色、助理或搜尋關鍵字，以檢視其他計畫。',
       emptyInitialBody:
-        '新增您的第一筆 IRB 研究計畫，即可開始追蹤審查進度、到期日及 6、3、2、1.5 與 1 個月續審提醒。',
+        '新增您的第一筆 IRB 研究計畫，即可開始追蹤審查進度、到期日及 6～1 個月與 4～1 週續審提醒。',
       resetFilters: '重設篩選條件',
       daysOverdue: (days) => `已逾期 ${days} 天`,
       expiresToday: '今日到期',
@@ -1119,6 +1175,17 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       projectNamePlaceholder:
         '請輸入完整 IRB 研究計畫名稱（例如：多模態心臟衰竭風險分層物聯網監測系統之開發與驗證）...',
       protocolId: '計畫編號 (IRB 案號)',
+      projectCategory: '計畫類別',
+      categoryPlaceholder: '請選擇計畫類別...',
+      addCategoryBtn: '+ 新增類別',
+      newCategoryPlaceholder: '例如：新藥臨床試驗、基因研究',
+      confirmAddCategory: '新增',
+      addingCategory: '新增中...',
+      manageCustomCategories: '已新增自訂類別：',
+      removeCategoryAria: '移除自訂類別',
+      errCategoryEmpty: '請輸入計畫類別名稱。',
+      errCategoryExists: '此計畫類別已存在於清單中。',
+      errCategorySaveFailed: '無法儲存新類別，請再試一次。',
       irbStatus: 'IRB 審查狀態',
       piRoleOnProject: '角色',
       responsiblePerson: '助理',
@@ -1134,7 +1201,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       notes: 'IRB 審查決議與續審備註',
       notesPlaceholder:
         '可填寫 IRB 核准函規定之期中報告期限、修正案進度或送審注意事項...',
-      reminderStatusTitle: '續審提醒寄送紀錄（6／3／2／1.5／1 個月）',
+      reminderStatusTitle: '續審提醒寄送紀錄（6～1 個月／4～1 週）',
       reminderStatusHint:
         '若已透過其他管道寄送提醒，或需重新寄送，可於此手動勾選調整。',
       sentOn: (date) => `${date} 已寄出`,
@@ -1150,7 +1217,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       errInvalidRespEmail: '請輸入有效的助理電子信箱。',
       errInvalidProfEmail: '請輸入有效的指導教授電子信箱。',
       errExpirationRequired:
-        '「已核准／執行中」的計畫必須填寫到期日，才能計算 6、3、2、1.5 與 1 個月續審提醒。',
+        '「已核准／執行中」的計畫必須填寫到期日，才能計算 6～1 個月與 4～1 週續審提醒。',
     },
 
     reminderModal: {
@@ -1227,11 +1294,11 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       loadFromDrive: '從 Google 雲端硬碟載入',
       csvSectionTitle: 'CSV 匯出與匯入備份',
       csvSectionDesc:
-        '可將所有計畫名稱、主持人角色、到期日及 6／3／2／1.5／1 個月提醒狀態匯出為 Excel／Google 試算表相容的 CSV 檔案，或匯入既有 CSV 備份。',
+        '可將所有計畫名稱、計畫類別、到期日及 6～1 個月／4～1 週提醒狀態匯出為 Excel／Google 試算表相容的 CSV 檔案，或匯入既有 CSV 備份。',
       exportCsv: (count) => `匯出 CSV（${count} 筆）`,
       downloadEmptyCsv: '下載空白 CSV 範本',
       importCsv: '匯入 CSV 檔案',
-      csvRefSummary: 'CSV 欄位說明（共 21 欄空白資料庫範本參考）',
+      csvRefSummary: 'CSV 欄位說明（共 30 欄空白資料庫範本參考）',
       csvRefColHeader: '欄位標題',
       csvRefColRequired: '必填與否',
       csvRefColFormat: '格式說明／允許值',
@@ -1270,17 +1337,18 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       csvColumns: [
         { column: 'protocolCode', required: false, format: '例如 PRJ-0001（留空將自動產生）' },
         { column: 'title', required: true, format: '研究計畫名稱' },
+        { column: 'projectCategory', required: false, format: '觀察性研究 | 新醫療器材 | 其他（或自訂類別）' },
         { column: 'status', required: false, format: 'Approved / Active | Under Review | Preparation' },
         { column: 'piRole', required: false, format: 'PI | Co-PI' },
         { column: 'responsibleName', required: false, format: '助理姓名' },
-        { column: 'responsibleEmail', required: false, format: '6／3／2／1.5／1 個月續審提醒信箱' },
+        { column: 'responsibleEmail', required: false, format: '6～1 個月／4～1 週續審提醒信箱' },
         { column: 'professorName', required: false, format: '指導教授姓名（選填）' },
         { column: 'professorEmail', required: false, format: '指導教授電子信箱（選填）' },
         { column: 'expirationDate', required: false, format: 'YYYY-MM-DD（尚未核准可留空）' },
         { column: 'approvalDate', required: false, format: 'YYYY-MM-DD（選填）' },
         { column: 'notes', required: false, format: 'IRB 審查決議或續審備註' },
-        { column: 'reminder6mSent / 3m / 2m / 1_5m / 1m', required: false, format: 'true | false（預設為 false）' },
-        { column: 'reminder6mSentAt / 3m / 2m / 1_5m / 1m', required: false, format: 'ISO 時間戳記或留空' },
+        { column: 'reminder6mSent … 1m / 4w … 1w', required: false, format: 'true | false（預設為 false）' },
+        { column: 'reminder6mSentAt … 1m / 4w … 1w', required: false, format: 'ISO 時間戳記或留空' },
       ],
     },
 
@@ -1300,9 +1368,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       consent1Title: '1. IRB 計畫行政資訊登錄',
       consent1Body:
         '本人同意登錄研究計畫之 IRB 行政追蹤資訊（含計畫編號、計畫名稱、主持人／協同主持人角色、審查狀態、有效期限及助理聯絡資訊），以供整體進度管理。',
-      consent2Title: '2. 6、3、2、1.5 與 1 個月續審提醒通知',
+      consent2Title: '2. 6～1 個月與 4～1 週續審提醒通知',
       consent2Body:
-        '本人同意系統依有效期限追蹤 6、3、2、1.5 與 1 個月續審節點，並協助擬定提醒信件予助理。',
+        '本人同意系統依有效期限追蹤 6～1 個月及 4～1 週續審節點，並協助擬定提醒信件予助理。',
       consent3Title: '3. 專屬雲端儲存、備份與非個人病歷資訊聲明',
       consent3Body:
         '本人瞭解所有紀錄均獨立儲存於個人專屬帳號中（僅於本人操作時備份至 Google 雲端硬碟或匯出 CSV），且不會於本行政管理系統輸入任何可辨識之受試者或病人隱私資訊（PHI）。',

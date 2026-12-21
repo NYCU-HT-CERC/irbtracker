@@ -1,9 +1,15 @@
 import { IRBProject, IRBStatus, PIRole } from '../types/irb';
-import { createDefaultReminders, formatLocalIsoDate, parseLocalIsoDate } from './irbHelpers';
+import {
+  createDefaultReminders,
+  formatLocalIsoDate,
+  normalizeProjectCategory,
+  parseLocalIsoDate,
+} from './irbHelpers';
 
 export const CSV_HEADERS = [
   'protocolCode',
   'title',
+  'projectCategory',
   'status',
   'piRole',
   'responsibleName',
@@ -23,6 +29,14 @@ export const CSV_HEADERS = [
   'reminder1_5mSentAt',
   'reminder1mSent',
   'reminder1mSentAt',
+  'reminder4wSent',
+  'reminder4wSentAt',
+  'reminder3wSent',
+  'reminder3wSentAt',
+  'reminder2wSent',
+  'reminder2wSentAt',
+  'reminder1wSent',
+  'reminder1wSentAt',
 ] as const;
 
 export const CSV_COLUMN_REFERENCE: Array<{
@@ -32,17 +46,18 @@ export const CSV_COLUMN_REFERENCE: Array<{
 }> = [
   { column: 'protocolCode', required: false, format: 'e.g. PRJ-0001 (auto-generated if blank)' },
   { column: 'title', required: true, format: 'Project name / study title' },
+  { column: 'projectCategory', required: false, format: '觀察性研究 | 新醫療器材 | 其他 (or custom category)' },
   { column: 'status', required: false, format: 'Approved / Active | Under Review | Preparation' },
   { column: 'piRole', required: false, format: 'PI | Co-PI' },
   { column: 'responsibleName', required: false, format: 'Assistant name' },
-  { column: 'responsibleEmail', required: false, format: 'Assistant email for 6 / 3 / 2 / 1.5 / 1-month reminders' },
+  { column: 'responsibleEmail', required: false, format: 'Assistant email for 6M–1M & 4W–1W reminders' },
   { column: 'professorName', required: false, format: 'Supervising professor name (optional)' },
   { column: 'professorEmail', required: false, format: "Professor's email (optional)" },
   { column: 'expirationDate', required: false, format: 'YYYY-MM-DD (blank if not approved yet)' },
   { column: 'approvalDate', required: false, format: 'YYYY-MM-DD (optional)' },
   { column: 'notes', required: false, format: 'IRB decision timeline or remarks' },
-  { column: 'reminder6mSent / 3m / 2m / 1_5m / 1m', required: false, format: 'true | false (defaults to false)' },
-  { column: 'reminder6mSentAt / 3m / 2m / 1_5m / 1m', required: false, format: 'ISO timestamp or blank' },
+  { column: 'reminder6mSent … 1wSent', required: false, format: 'true | false (defaults to false)' },
+  { column: 'reminder6mSentAt … 1wSentAt', required: false, format: 'ISO timestamp or blank' },
 ];
 
 export const MAX_CSV_FILE_BYTES = 5 * 1024 * 1024; // 5 MB safety cap
@@ -64,6 +79,7 @@ export function serializeProjectsToCsv(projects: IRBProject[]): string {
     [
       p.protocolCode,
       p.title,
+      p.projectCategory ?? '',
       p.status,
       p.piRole,
       p.responsibleName,
@@ -83,6 +99,14 @@ export function serializeProjectsToCsv(projects: IRBProject[]): string {
       p.reminders['1_5m'].sentAt ?? '',
       p.reminders['1m'].sent ? 'true' : 'false',
       p.reminders['1m'].sentAt ?? '',
+      p.reminders['4w'].sent ? 'true' : 'false',
+      p.reminders['4w'].sentAt ?? '',
+      p.reminders['3w'].sent ? 'true' : 'false',
+      p.reminders['3w'].sentAt ?? '',
+      p.reminders['2w'].sent ? 'true' : 'false',
+      p.reminders['2w'].sentAt ?? '',
+      p.reminders['1w'].sent ? 'true' : 'false',
+      p.reminders['1w'].sentAt ?? '',
     ]
       .map(escapeCsvCell)
       .join(',')
@@ -208,7 +232,7 @@ export function parseProjectsFromCsv(csvText: string): {
     };
   }
 
-  const headers = matrix[0].map((h) => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
+  const headers = matrix[0].map((h) => h.toLowerCase().replace(/[\s_-]+/g, ''));
   const colIndex = (aliases: string[]): number => {
     for (const alias of aliases) {
       const idx = headers.indexOf(alias);
@@ -219,6 +243,14 @@ export function parseProjectsFromCsv(csvText: string): {
 
   const idxCode = colIndex(['protocolcode', 'protocolid', 'id', 'code', 'irbnumber']);
   const idxTitle = colIndex(['title', 'projectname', 'project', 'name', 'studytitle']);
+  const idxCategory = colIndex([
+    'projectcategory',
+    'category',
+    'studycategory',
+    'studytype',
+    '計畫類別',
+    '類別',
+  ]);
   const idxStatus = colIndex(['status', 'irbstatus', 'stage']);
   const idxRole = colIndex(['pirole', 'role', 'investigatorrole']);
   const idxRespName = colIndex([
@@ -262,6 +294,14 @@ export function parseProjectsFromCsv(csvText: string): {
   const idx1_5mAt = colIndex(['reminder15msentat', '15msentat', '6weekssentat']);
   const idx1m = colIndex(['reminder1msent', '1msent', '1month']);
   const idx1mAt = colIndex(['reminder1msentat', '1msentat']);
+  const idx4w = colIndex(['reminder4wsent', '4wsent', '4weeks', '4weekssent']);
+  const idx4wAt = colIndex(['reminder4wsentat', '4wsentat', '4weekssentat']);
+  const idx3w = colIndex(['reminder3wsent', '3wsent', '3weeks', '3weekssent']);
+  const idx3wAt = colIndex(['reminder3wsentat', '3wsentat', '3weekssentat']);
+  const idx2w = colIndex(['reminder2wsent', '2wsent', '2weeks', '2weekssent']);
+  const idx2wAt = colIndex(['reminder2wsentat', '2wsentat', '2weekssentat']);
+  const idx1w = colIndex(['reminder1wsent', '1wsent', '1week', '1weeksent']);
+  const idx1wAt = colIndex(['reminder1wsentat', '1wsentat', '1weeksentat']);
 
   const warnings: string[] = [];
   const projects: IRBProject[] = [];
@@ -310,6 +350,10 @@ export function parseProjectsFromCsv(csvText: string): {
     const s2 = parseBool(get(idx2m));
     const s1_5 = parseBool(get(idx1_5m));
     const s1 = parseBool(get(idx1m));
+    const s4w = parseBool(get(idx4w));
+    const s3w = parseBool(get(idx3w));
+    const s2w = parseBool(get(idx2w));
+    const s1w = parseBool(get(idx1w));
 
     reminders['6m'] = {
       sent: s6,
@@ -336,11 +380,32 @@ export function parseProjectsFromCsv(csvText: string): {
       sentAt: s1 ? get(idx1mAt) || nowIso : null,
       sentTo: s1 ? email || null : null,
     };
+    reminders['4w'] = {
+      sent: s4w,
+      sentAt: s4w ? get(idx4wAt) || nowIso : null,
+      sentTo: s4w ? email || null : null,
+    };
+    reminders['3w'] = {
+      sent: s3w,
+      sentAt: s3w ? get(idx3wAt) || nowIso : null,
+      sentTo: s3w ? email || null : null,
+    };
+    reminders['2w'] = {
+      sent: s2w,
+      sentAt: s2w ? get(idx2wAt) || nowIso : null,
+      sentTo: s2w ? email || null : null,
+    };
+    reminders['1w'] = {
+      sent: s1w,
+      sentAt: s1w ? get(idx1wAt) || nowIso : null,
+      sentTo: s1w ? email || null : null,
+    };
 
     projects.push({
       id: `csv-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}`,
       protocolCode: get(idxCode) || `PRJ-${String(i).padStart(4, '0')}`,
       title,
+      projectCategory: normalizeProjectCategory(get(idxCategory, 100)),
       status: normalizeStatus(get(idxStatus)),
       piRole: normalizePIRole(get(idxRole)),
       responsibleName: get(idxRespName, 160) || 'Unassigned',
