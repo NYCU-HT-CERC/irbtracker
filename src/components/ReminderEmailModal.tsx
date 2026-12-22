@@ -6,6 +6,7 @@ import {
   Copy,
   ExternalLink,
   Mail,
+  MessageCircle,
   RotateCcw,
   Send,
   X,
@@ -48,7 +49,7 @@ export function ReminderEmailModal({
   const [body, setBody] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [draftOpenedVia, setDraftOpenedVia] = useState<'gmail' | 'mailapp' | null>(null);
+  const [draftOpenedVia, setDraftOpenedVia] = useState<'gmail' | 'mailapp' | 'line' | null>(null);
 
   useEffect(() => {
     if (!isOpen || !project || !milestone) return;
@@ -153,6 +154,48 @@ export function ReminderEmailModal({
     return `mailto:${encodeURIComponent(safeTo)}${query}`;
   };
 
+  const validateLineMessage = (): boolean => {
+    setError(null);
+    if (!subject.trim()) {
+      setError(t.reminderModal.errSubjectRequired);
+      return false;
+    }
+    if (!body.trim()) {
+      setError(t.reminderModal.errBodyRequired);
+      return false;
+    }
+    return true;
+  };
+
+  const buildLineMessageText = () => {
+    const cleanSubject = subject.trim().replace(/[\r\n]+/g, ' ');
+    const cleanBody = body.trim();
+    return cleanSubject ? `${cleanSubject}\n\n${cleanBody}` : cleanBody;
+  };
+
+  const buildLineShareUrl = () => {
+    const text = buildLineMessageText();
+    const isMobile =
+      typeof navigator !== 'undefined' &&
+      /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+    if (isMobile) {
+      return `https://line.me/R/share?text=${encodeURIComponent(text)}`;
+    }
+
+    // On Windows/macOS desktop browsers, line.me/R/share redirects to line.me homepage.
+    // Use LINE's official cross-platform Web Share endpoint with a valid URL + text.
+    const appUrl =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://line.me';
+    const params = new URLSearchParams({
+      url: appUrl,
+      text,
+    });
+    return `https://social-plugins.line.me/lineit/share?${params.toString()}`;
+  };
+
   const handleOpenGmailClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (!validateFields()) {
       e.preventDefault();
@@ -179,6 +222,23 @@ export function ReminderEmailModal({
     );
   };
 
+  const handleShareLineClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!validateLineMessage()) {
+      e.preventDefault();
+      return;
+    }
+    const text = buildLineMessageText();
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(text).catch(() => undefined);
+    }
+    setDraftOpenedVia('line');
+    onNotify(
+      'info',
+      t.reminderModal.toastLineOpenedTitle,
+      t.reminderModal.toastLineOpenedDesc
+    );
+  };
+
   const handleCopyDraft = async () => {
     const fullText = `To: ${to}\n${cc ? `Cc: ${cc}\n` : ''}Subject: ${subject}\n\n${body}`;
     try {
@@ -192,8 +252,17 @@ export function ReminderEmailModal({
   };
 
   const handleMarkSent = () => {
-    if (!validateFields()) return;
-    onMarkSent(project.id, milestone, to.trim() || project.responsibleEmail);
+    if (draftOpenedVia === 'line') {
+      if (!validateLineMessage()) return;
+      onMarkSent(
+        project.id,
+        milestone,
+        to.trim() || project.responsibleEmail || 'LINE'
+      );
+    } else {
+      if (!validateFields()) return;
+      onMarkSent(project.id, milestone, to.trim() || project.responsibleEmail);
+    }
     onNotify(
       'success',
       t.reminderModal.toastMarkedSentTitle(milestoneLabel),
@@ -286,6 +355,8 @@ export function ReminderEmailModal({
                   <strong>
                     {draftOpenedVia === 'gmail'
                       ? t.reminderModal.gmailName
+                      : draftOpenedVia === 'line'
+                      ? t.reminderModal.lineName
                       : t.reminderModal.mailAppName}
                   </strong>
                   {t.reminderModal.draftOpenedSuffix}
@@ -426,20 +497,30 @@ export function ReminderEmailModal({
               </button>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap"
+                className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap"
               >
                 {t.close}
               </button>
+              <a
+                href={buildLineShareUrl()}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={handleShareLineClick}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#06C755] px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#05B34C] whitespace-nowrap"
+              >
+                <MessageCircle className="h-4 w-4" />
+                {t.reminderModal.shareToLine}
+              </a>
               <a
                 href={buildGmailComposeUrl()}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={handleOpenGmailClick}
-                className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 whitespace-nowrap"
               >
                 <Send className="h-4 w-4" />
                 {t.reminderModal.openInGmail}

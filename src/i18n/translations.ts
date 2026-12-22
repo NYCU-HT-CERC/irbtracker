@@ -252,6 +252,7 @@ export interface Translations {
     draftOpenedPrefix: string;
     gmailName: string;
     mailAppName: string;
+    lineName: string;
     draftOpenedSuffix: string;
     markAsSent: string;
     updateSentTime: string;
@@ -263,6 +264,7 @@ export interface Translations {
     openInMailApp: string;
     copyEmail: string;
     copied: string;
+    shareToLine: string;
     openInGmail: string;
     errValidRecipient: string;
     errValidCc: string;
@@ -273,6 +275,8 @@ export interface Translations {
     toastGmailOpenedDesc: string;
     toastMailAppOpenedTitle: string;
     toastMailAppOpenedDesc: string;
+    toastLineOpenedTitle: string;
+    toastLineOpenedDesc: string;
     toastCopied: string;
     toastMarkedSentTitle: (milestoneLabel: string) => string;
     toastMarkedSentDesc: (title: string) => string;
@@ -731,6 +735,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       draftOpenedPrefix: 'Draft opened in',
       gmailName: 'Gmail',
       mailAppName: 'your mail app',
+      lineName: 'LINE',
       draftOpenedSuffix:
         '. Once you press Send there, click Mark as Sent to record it on the dashboard.',
       markAsSent: 'Mark as Sent',
@@ -743,6 +748,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       openInMailApp: 'Open in Mail App',
       copyEmail: 'Copy Email',
       copied: 'Copied',
+      shareToLine: 'Share to LINE',
       openInGmail: 'Open in Gmail',
       errValidRecipient: 'Please enter a valid recipient email address.',
       errValidCc: 'Please enter valid comma-separated CC email addresses.',
@@ -756,6 +762,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       toastMailAppOpenedTitle: 'Draft opened in your mail app',
       toastMailAppOpenedDesc:
         'Press Send in Outlook or Apple Mail, then click "Mark as Sent" to update the dashboard.',
+      toastLineOpenedTitle: 'LINE share opened & message copied',
+      toastLineOpenedDesc:
+        'Send via LINE Share (or press Ctrl+V directly in your Windows/Mac LINE app), then click "Mark as Sent" to update the dashboard.',
       toastCopied: 'Reminder email copied to clipboard',
       toastMarkedSentTitle: (m) => `${m} reminder marked as Sent`,
       toastMarkedSentDesc: (title) => `Recorded for ${title}.`,
@@ -1239,7 +1248,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       draftOpenedPrefix: '已於',
       gmailName: 'Gmail',
       mailAppName: '預設郵件程式',
-      draftOpenedSuffix: '開啟信件草稿。送出後請點擊「標記為已寄出」以更新總覽狀態。',
+      lineName: 'LINE',
+      draftOpenedSuffix: '開啟訊息草稿。送出後請點擊「標記為已寄出」以更新總覽狀態。',
       markAsSent: '標記為已寄出',
       updateSentTime: '更新寄出時間',
       toLabel: '收件人（助理）',
@@ -1250,6 +1260,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       openInMailApp: '以郵件程式開啟',
       copyEmail: '複製信件內容',
       copied: '已複製',
+      shareToLine: '分享至 LINE',
       openInGmail: '於 Gmail 開啟',
       errValidRecipient: '請輸入有效的收件人電子信箱。',
       errValidCc: '請輸入有效的副本 (CC) 電子信箱（多筆請以逗號分隔）。',
@@ -1261,6 +1272,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       toastMailAppOpenedTitle: '已開啟預設郵件程式',
       toastMailAppOpenedDesc:
         '於 Outlook 或 Apple Mail 傳送後，請點選「標記為已寄出」以記錄狀態。',
+      toastLineOpenedTitle: '已開啟 LINE 分享並複製提醒訊息',
+      toastLineOpenedDesc:
+        '可直接於 LINE 網頁選擇群組傳送，或在電腦版 LINE 按 Ctrl+V 貼上傳送，完成後再點選「標記為已寄出」。',
       toastCopied: '已將提醒信件複製到剪貼簿',
       toastMarkedSentTitle: (m) => `${m} 提醒已標記為已寄出`,
       toastMarkedSentDesc: (title) => `已更新計畫：${title}`,
