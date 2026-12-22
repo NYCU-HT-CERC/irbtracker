@@ -316,6 +316,60 @@
         }
       },
       "required": ["ownerId", "name", "createdAt"]
+    },
+    "PortfolioBackup": {
+      "title": "PortfolioBackup",
+      "description": "Automatic rolling daily snapshot of a Principal Investigator's IRB portfolio (capped at 14 most recent snapshots).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owning PI."
+        },
+        "snapshotDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Calendar date key (YYYY-MM-DD) for this daily snapshot."
+        },
+        "projectCount": {
+          "type": "integer",
+          "description": "Number of IRB projects captured in this snapshot (1 to 300)."
+        },
+        "contentHash": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Deterministic fingerprint used to skip redundant writes when portfolio data is unchanged."
+        },
+        "projects": {
+          "type": "array",
+          "description": "Native list of sanitized IRB project maps captured in the snapshot (1 to 300 items)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of initial snapshot creation for this date."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update to this day's snapshot."
+        }
+      },
+      "required": [
+        "ownerId",
+        "snapshotDate",
+        "projectCount",
+        "contentHash",
+        "projects",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -342,6 +396,12 @@
         "$ref": "#/entities/CustomIRBStatus"
       },
       "description": "Custom IRB review statuses created by the owning PI."
+    },
+    "/piProfiles/{userId}/backups/{backupId}": {
+      "schema": {
+        "$ref": "#/entities/PortfolioBackup"
+      },
+      "description": "Automatic rolling daily snapshots of the owning PI's IRB projects (auto-pruned to latest 14)."
     },
     "/admins/{adminId}": {
       "schema": {

@@ -3,24 +3,36 @@ import {
   AlertCircle,
   Download,
   FileSpreadsheet,
+  History,
   Info,
   Loader2,
+  RefreshCw,
   RotateCcw,
+  Save,
   Upload,
   X,
 } from 'lucide-react';
-import { IRBProject } from '../types/irb';
+import { IRBProject, PortfolioBackupRecord } from '../types/irb';
 import {
   MAX_CSV_FILE_BYTES,
   parseProjectsFromCsv,
   triggerCsvDownload,
   triggerEmptyCsvTemplateDownload,
 } from '../utils/csvBackup';
+import { AUTO_BACKUP_RETENTION_LIMIT } from '../services/firebaseClient';
 import { useLanguage } from '../i18n/LanguageContext';
 
 interface SyncBackupModalProps {
   isOpen: boolean;
   projects: IRBProject[];
+  backups: PortfolioBackupRecord[];
+  backupsLoading: boolean;
+  onBackupNow: () => Promise<{
+    ok: boolean;
+    status?: 'created' | 'updated' | 'skipped' | 'empty';
+    error?: string;
+  }>;
+  onRefreshBackups: () => Promise<void>;
   onMergeProjects: (incoming: IRBProject[]) => Promise<{ ok: boolean; error?: string }>;
   onLoadSampleData: () => Promise<{ ok: boolean; error?: string }>;
   onNotify: (tone: 'success' | 'error' | 'info', title: string, description?: string) => void;
@@ -29,9 +41,28 @@ interface SyncBackupModalProps {
 
 type PendingAction = null | { type: 'load-samples' };
 
+function formatSnapshotTime(isoString: string, language: 'en' | 'zh-TW'): string {
+  if (!isoString) return '';
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return '';
+  try {
+    return new Intl.DateTimeFormat(language === 'zh-TW' ? 'zh-TW' : 'en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(date);
+  } catch {
+    return '';
+  }
+}
+
 export function SyncBackupModal({
   isOpen,
   projects,
+  backups,
+  backupsLoading,
+  onBackupNow,
+  onRefreshBackups,
   onMergeProjects,
   onLoadSampleData,
   onNotify,
@@ -39,8 +70,10 @@ export function SyncBackupModal({
 }: SyncBackupModalProps) {
   const { language, t } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [busyBackup, setBusyBackup] = useState(false);
   const [busyCsv, setBusyCsv] = useState(false);
   const [busyWorkspace, setBusyWorkspace] = useState(false);
+  const [backupError, setBackupError] = useState<string | null>(null);
   const [csvError, setCsvError] = useState<string | null>(null);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAction>(null);
@@ -51,10 +84,13 @@ export function SyncBackupModal({
     warnings: string[];
   } | null>(null);
 
+  const isAnyBusy = busyBackup || busyCsv || busyWorkspace;
+
   useEffect(() => {
     if (!isOpen) {
       setPendingAction(null);
       setCsvPreview(null);
+      setBackupError(null);
       setCsvError(null);
       setWorkspaceError(null);
     }
@@ -63,17 +99,40 @@ export function SyncBackupModal({
   useEffect(() => {
     if (!isOpen) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !busyCsv && !busyWorkspace) onClose();
+      if (e.key === 'Escape' && !isAnyBusy) onClose();
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [isOpen, busyCsv, busyWorkspace, onClose]);
+  }, [isOpen, isAnyBusy, onClose]);
 
   if (!isOpen) return null;
 
   const handleExportCsv = () => {
     const filename = triggerCsvDownload(projects);
     onNotify('success', t.syncModal.toastCsvDownloaded, filename);
+  };
+
+  const handleManualBackupClick = async () => {
+    setBusyBackup(true);
+    setBackupError(null);
+    try {
+      const res = await onBackupNow();
+      if (!res.ok && res.error) {
+        setBackupError(res.error);
+      }
+    } finally {
+      setBusyBackup(false);
+    }
+  };
+
+  const handleRefreshSnapshotsClick = async () => {
+    setBusyBackup(true);
+    setBackupError(null);
+    try {
+      await onRefreshBackups();
+    } finally {
+      setBusyBackup(false);
+    }
   };
 
   const handleCsvFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -125,7 +184,7 @@ export function SyncBackupModal({
           </div>
           <button
             type="button"
-            disabled={busyCsv || busyWorkspace}
+            disabled={isAnyBusy}
             onClick={onClose}
             aria-label={t.close}
             className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
@@ -136,8 +195,130 @@ export function SyncBackupModal({
 
         {/* Body */}
         <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
-          {/* 1. CSV Export & Import Backup */}
+          {/* 1. Automatic Rolling Daily Cloud Snapshots */}
           <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <History className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+                <h3 className="text-sm font-bold text-slate-900">
+                  {t.syncModal.autoBackupSectionTitle}
+                </h3>
+              </div>
+              <span className="text-[11px] font-medium text-slate-500 tabular-nums-mono">
+                {t.syncModal.autoBackupStoredCount(
+                  backups.length,
+                  AUTO_BACKUP_RETENTION_LIMIT
+                )}
+              </span>
+            </div>
+            <p className="text-xs text-slate-500">
+              {t.syncModal.autoBackupSectionDesc(AUTO_BACKUP_RETENTION_LIMIT)}
+            </p>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                disabled={isAnyBusy || projects.length === 0}
+                onClick={() => void handleManualBackupClick()}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 disabled:opacity-50 whitespace-nowrap"
+              >
+                {busyBackup ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Save className="h-3.5 w-3.5" />
+                )}
+                {busyBackup ? t.syncModal.backingUp : t.syncModal.backUpNow}
+              </button>
+
+              <button
+                type="button"
+                disabled={isAnyBusy || backupsLoading}
+                onClick={() => void handleRefreshSnapshotsClick()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 text-slate-500 ${
+                    backupsLoading ? 'animate-spin' : ''
+                  }`}
+                />
+                {t.syncModal.refreshSnapshots}
+              </button>
+            </div>
+
+            {backupError && (
+              <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                <span className="break-all">{backupError}</span>
+              </div>
+            )}
+
+            {backupsLoading && backups.length === 0 ? (
+              <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-4 text-xs text-slate-500">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" />
+                <span>{t.syncModal.snapshotsLoading}</span>
+              </div>
+            ) : backups.length === 0 ? (
+              <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-3 text-xs text-slate-500">
+                {projects.length === 0
+                  ? t.syncModal.snapshotsEmptyNoProjects
+                  : t.syncModal.snapshotsEmpty}
+              </div>
+            ) : (
+              <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
+                {backups.map((snap, idx) => {
+                  const timeLabel = formatSnapshotTime(snap.updatedAt, language);
+                  return (
+                    <div
+                      key={snap.id}
+                      className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-slate-900 tabular-nums-mono">
+                            {snap.snapshotDate}
+                          </span>
+                          {idx === 0 && (
+                            <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 border border-emerald-200">
+                              {t.syncModal.snapshotLatestTag}
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums-mono">
+                          {t.syncModal.snapshotProjectsCount(snap.projectCount)}
+                          {timeLabel ? ` · ${timeLabel}` : ''}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={isAnyBusy || snap.projects.length === 0}
+                          onClick={() => {
+                            const filename = triggerCsvDownload(
+                              snap.projects,
+                              snap.snapshotDate
+                            );
+                            onNotify(
+                              'success',
+                              t.syncModal.toastSnapshotCsvDownloaded,
+                              filename
+                            );
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap"
+                        >
+                          <Download className="h-3 w-3 text-slate-500" />
+                          {t.syncModal.snapshotDownloadCsv}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* 2. CSV Export & Import Backup */}
+          <section className="space-y-3 border-t border-slate-100 pt-5">
             <div className="flex items-center gap-2">
               <FileSpreadsheet className="h-4 w-4 text-emerald-600" aria-hidden="true" />
               <h3 className="text-sm font-bold text-slate-900">
@@ -380,7 +561,7 @@ export function SyncBackupModal({
         <div className="flex justify-end border-t border-slate-200 bg-slate-50/70 px-6 py-3.5">
           <button
             type="button"
-            disabled={busyCsv || busyWorkspace}
+            disabled={isAnyBusy}
             onClick={onClose}
             className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50"
           >

@@ -37,11 +37,13 @@ import {
   CustomStatusRecord,
   IRBProject,
   PIConsentProfile,
+  PortfolioBackupRecord,
   ReminderMilestone,
   ReminderRecord,
 } from '../types/irb';
 import {
   CURRENT_CONSENT_VERSION,
+  formatLocalIsoDate,
   parseFlexibleIsoDate,
   sanitizeIRBProject,
   sanitizePIProfile,
@@ -995,5 +997,288 @@ export async function deletePICustomStatusDoc(
     handleFirestoreError(err, OperationType.DELETE, path);
   }
 }
+
+// --- Firestore Per-PI Automatic Rolling Daily Portfolio Snapshots ---
+export const AUTO_BACKUP_RETENTION_LIMIT = 14;
+const MAX_BACKUP_PROJECTS = 300;
+const MAX_BACKUP_PAYLOAD_BYTES = 850_000; // Safely below Firestore's 1 MiB document cap
+
+function serializeProjectForSnapshot(project: IRBProject) {
+  const safeExp = project.expirationDate
+    ? parseFlexibleIsoDate(project.expirationDate) ?? ''
+    : '';
+  const safeApproval = project.approvalDate
+    ? parseFlexibleIsoDate(project.approvalDate) ?? ''
+    : '';
+
+  return {
+    id: makeSafeDocId(project.id),
+    protocolCode: project.protocolCode.trim().slice(0, 60) || 'PRJ-0001',
+    title: project.title.trim().slice(0, 500) || 'Untitled Project',
+    projectCategory: (project.projectCategory ?? '').trim().slice(0, 100),
+    status: (project.status ?? '').trim().slice(0, 80) || 'Preparation',
+    responsibleName: project.responsibleName.trim().slice(0, 160) || 'Unassigned',
+    responsibleEmail: project.responsibleEmail.trim().slice(0, 254),
+    professorName: (project.professorName ?? '').trim().slice(0, 160),
+    professorEmail: (project.professorEmail ?? '').trim().slice(0, 254),
+    piRole: project.piRole === 'Co-PI' ? 'Co-PI' : 'PI',
+    expirationDate: safeExp,
+    approvalDate: safeApproval,
+    notes: project.notes.trim().slice(0, 2000),
+    reminders: serializeRemindersForFirestore(project.reminders),
+  };
+}
+
+type SerializedSnapshotProject = ReturnType<typeof serializeProjectForSnapshot>;
+
+function capProjectsForFirestoreSnapshot(
+  projects: IRBProject[]
+): SerializedSnapshotProject[] {
+  const sorted = [...projects]
+    .sort((a, b) => {
+      const idCmp = a.id.localeCompare(b.id);
+      if (idCmp !== 0) return idCmp;
+      const codeCmp = a.protocolCode.localeCompare(b.protocolCode);
+      if (codeCmp !== 0) return codeCmp;
+      return a.title.localeCompare(b.title);
+    })
+    .slice(0, MAX_BACKUP_PROJECTS)
+    .map(serializeProjectForSnapshot);
+
+  // Ensure UTF-8 encoded size stays comfortably under Firestore's 1 MiB doc limit
+  const encoder = new TextEncoder();
+  while (
+    sorted.length > 1 &&
+    encoder.encode(JSON.stringify(sorted)).length > MAX_BACKUP_PAYLOAD_BYTES
+  ) {
+    sorted.pop();
+  }
+  return sorted;
+}
+
+function hashSerializedSnapshot(serialized: SerializedSnapshotProject[]): string {
+  const canonical = JSON.stringify(serialized);
+  let h1 = 0x811c9dc5;
+  let h2 = 0x1505;
+  for (let i = 0; i < canonical.length; i++) {
+    const c = canonical.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 = Math.imul(h2, 33) ^ c;
+  }
+  const part1 = (h1 >>> 0).toString(16).padStart(8, '0');
+  const part2 = (h2 >>> 0).toString(16).padStart(8, '0');
+  return `v1-${serialized.length}-${part1}${part2}`;
+}
+
+export function computeProjectsContentHash(projects: IRBProject[]): string {
+  if (projects.length === 0) return '';
+  return hashSerializedSnapshot(capProjectsForFirestoreSnapshot(projects));
+}
+
+export async function fetchPIBackups(uid: string): Promise<PortfolioBackupRecord[]> {
+  const path = `piProfiles/${uid}/backups`;
+  try {
+    const q = query(
+      collection(db, 'piProfiles', uid, 'backups'),
+      where('ownerId', '==', uid),
+      limit(30)
+    );
+    const snapshot = await getDocs(q);
+    const list: PortfolioBackupRecord[] = [];
+
+    for (const docSnap of snapshot.docs) {
+      const data = docSnap.data();
+      const snapshotDate =
+        typeof data.snapshotDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.snapshotDate)
+          ? data.snapshotDate
+          : docSnap.id;
+      const createdAt =
+        data.createdAt instanceof Timestamp
+          ? data.createdAt.toDate().toISOString()
+          : typeof data.createdAt === 'string'
+          ? data.createdAt
+          : '';
+      const updatedAt =
+        data.updatedAt instanceof Timestamp
+          ? data.updatedAt.toDate().toISOString()
+          : typeof data.updatedAt === 'string'
+          ? data.updatedAt
+          : createdAt;
+
+      const rawProjects = Array.isArray(data.projects) ? data.projects : [];
+      const sanitizedProjects: IRBProject[] = [];
+      rawProjects.forEach((rawItem: unknown, idx: number) => {
+        if (!rawItem || typeof rawItem !== 'object') return;
+        const item = rawItem as Record<string, unknown>;
+        const sanitized = sanitizeIRBProject(
+          {
+            id: typeof item.id === 'string' ? item.id : undefined,
+            protocolCode: typeof item.protocolCode === 'string' ? item.protocolCode : undefined,
+            title: typeof item.title === 'string' ? item.title : undefined,
+            projectCategory:
+              typeof item.projectCategory === 'string' ? item.projectCategory : undefined,
+            status: typeof item.status === 'string' ? item.status : undefined,
+            responsibleName:
+              typeof item.responsibleName === 'string' ? item.responsibleName : undefined,
+            responsibleEmail:
+              typeof item.responsibleEmail === 'string' ? item.responsibleEmail : undefined,
+            professorName:
+              typeof item.professorName === 'string' ? item.professorName : undefined,
+            professorEmail:
+              typeof item.professorEmail === 'string' ? item.professorEmail : undefined,
+            piRole: item.piRole === 'Co-PI' ? 'Co-PI' : 'PI',
+            expirationDate:
+              typeof item.expirationDate === 'string' && item.expirationDate
+                ? item.expirationDate
+                : null,
+            approvalDate:
+              typeof item.approvalDate === 'string' && item.approvalDate
+                ? item.approvalDate
+                : null,
+            notes: typeof item.notes === 'string' ? item.notes : undefined,
+            reminders: item.reminders as IRBProject['reminders'],
+            updatedAt: updatedAt || new Date().toISOString(),
+          },
+          idx
+        );
+        if (sanitized) sanitizedProjects.push(sanitized);
+      });
+
+      list.push({
+        id: docSnap.id,
+        snapshotDate,
+        projectCount:
+          typeof data.projectCount === 'number'
+            ? data.projectCount
+            : sanitizedProjects.length,
+        contentHash: typeof data.contentHash === 'string' ? data.contentHash : '',
+        projects: sanitizedProjects,
+        createdAt,
+        updatedAt,
+      });
+    }
+
+    return list.sort((a, b) => b.snapshotDate.localeCompare(a.snapshotDate));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function savePIDailyBackupSnapshot(
+  uid: string,
+  projects: IRBProject[],
+  existingBackups?: PortfolioBackupRecord[]
+): Promise<{
+  status: 'created' | 'updated' | 'skipped' | 'empty';
+  backups: PortfolioBackupRecord[];
+  snapshotDate?: string;
+}> {
+  const currentList = existingBackups ?? (await fetchPIBackups(uid));
+  if (projects.length === 0) {
+    return { status: 'empty', backups: currentList };
+  }
+
+  const serialized = capProjectsForFirestoreSnapshot(projects);
+  if (serialized.length === 0) {
+    return { status: 'empty', backups: currentList };
+  }
+
+  const contentHash = hashSerializedSnapshot(serialized);
+  const snapshotDate = formatLocalIsoDate(new Date());
+
+  // Skip writing when the most recent snapshot already matches the exact portfolio state
+  if (currentList[0]?.contentHash === contentHash) {
+    return { status: 'skipped', backups: currentList, snapshotDate: currentList[0].snapshotDate };
+  }
+
+  const docRef = doc(db, 'piProfiles', uid, 'backups', snapshotDate);
+  const path = `piProfiles/${uid}/backups/${snapshotDate}`;
+
+  let docExists = false;
+  try {
+    const existingSnap = await getDoc(docRef);
+    docExists = existingSnap.exists();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, path);
+  }
+
+  try {
+    if (docExists) {
+      await updateDoc(docRef, {
+        projectCount: serialized.length,
+        contentHash,
+        projects: serialized,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(docRef, {
+        ownerId: uid,
+        snapshotDate,
+        projectCount: serialized.length,
+        contentHash,
+        projects: serialized,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      docExists ? OperationType.UPDATE : OperationType.CREATE,
+      path
+    );
+  }
+
+  const nowIso = new Date().toISOString();
+  const previousToday = currentList.find((b) => b.id === snapshotDate);
+  const sanitizedForState = serialized
+    .map((item, idx) =>
+      sanitizeIRBProject(
+        {
+          ...item,
+          expirationDate: item.expirationDate || null,
+          approvalDate: item.approvalDate || null,
+          updatedAt: nowIso,
+        },
+        idx
+      )
+    )
+    .filter((p): p is IRBProject => p !== null);
+
+  const nextRecord: PortfolioBackupRecord = {
+    id: snapshotDate,
+    snapshotDate,
+    projectCount: serialized.length,
+    contentHash,
+    projects: sanitizedForState,
+    createdAt: previousToday?.createdAt || nowIso,
+    updatedAt: nowIso,
+  };
+
+  const mergedByDate = [
+    nextRecord,
+    ...currentList.filter((b) => b.id !== snapshotDate),
+  ].sort((a, b) => b.snapshotDate.localeCompare(a.snapshotDate));
+
+  // Auto-prune older snapshots beyond the rolling 14-day window to keep database size bounded
+  const overflow = mergedByDate.slice(AUTO_BACKUP_RETENTION_LIMIT);
+  for (const oldBackup of overflow) {
+    const oldPath = `piProfiles/${uid}/backups/${oldBackup.id}`;
+    try {
+      await deleteDoc(doc(db, 'piProfiles', uid, 'backups', oldBackup.id));
+    } catch (err) {
+      // Non-fatal: log structured context so primary backup still succeeds
+      console.error(`Failed to prune old backup at ${oldPath}:`, err);
+    }
+  }
+
+  return {
+    status: docExists ? 'updated' : 'created',
+    backups: mergedByDate.slice(0, AUTO_BACKUP_RETENTION_LIMIT),
+    snapshotDate,
+  };
+}
+
 
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Download,
   FileSpreadsheet,
@@ -18,6 +18,7 @@ import {
   IRBProject,
   PIConsentProfile,
   PIRoleFilter,
+  PortfolioBackupRecord,
   ReminderMilestone,
   SummaryFilter,
   ToastMessage,
@@ -42,6 +43,7 @@ import {
   batchCreatePIProjects,
   batchMergePIProjects,
   checkIsAdminUser,
+  computeProjectsContentHash,
   createPICustomCategoryDoc,
   createPICustomStatusDoc,
   createPIProjectDoc,
@@ -49,10 +51,12 @@ import {
   deletePICustomStatusDoc,
   deletePIProjectDoc,
   extractReadableFirestoreError,
+  fetchPIBackups,
   fetchPICustomCategories,
   fetchPICustomStatuses,
   fetchPIProfileDoc,
   logoutPIAccount,
+  savePIDailyBackupSnapshot,
   subscribePIAuth,
   subscribeToPIProjects,
   updatePIProfileDoc,
@@ -81,11 +85,21 @@ export default function App() {
   const [piProfile, setPiProfile] = useState<PIConsentProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
 
-  // Isolated Per-PI Projects, Custom Categories & Custom Statuses from Firestore
+  // Isolated Per-PI Projects, Custom Categories, Custom Statuses & Daily Snapshots from Firestore
   const [projects, setProjects] = useState<IRBProject[]>([]);
   const [projectsLoading, setProjectsLoading] = useState(false);
   const [customCategories, setCustomCategories] = useState<CustomCategoryRecord[]>([]);
   const [customStatuses, setCustomStatuses] = useState<CustomStatusRecord[]>([]);
+  const [backups, setBackups] = useState<PortfolioBackupRecord[]>([]);
+  const [backupsLoading, setBackupsLoading] = useState(false);
+  const [backupsReady, setBackupsReady] = useState(false);
+  const backupsRef = useRef<PortfolioBackupRecord[]>([]);
+  const lastBackupHashRef = useRef<string>('');
+  const backupInFlightRef = useRef(false);
+
+  useEffect(() => {
+    backupsRef.current = backups;
+  }, [backups]);
 
   // Filters & Sorting
   const [activeFilter, setActiveFilter] = useState<SummaryFilter>('all');
@@ -132,6 +146,12 @@ export default function App() {
         setProjects([]);
         setCustomCategories([]);
         setCustomStatuses([]);
+        setBackups([]);
+        setBackupsLoading(false);
+        setBackupsReady(false);
+        backupsRef.current = [];
+        lastBackupHashRef.current = '';
+        backupInFlightRef.current = false;
         setProjectsLoading(false);
         setProfileLoading(false);
         setFormOpen(false);
@@ -250,6 +270,86 @@ export default function App() {
       cancelled = true;
     };
   }, [piUser, piProfile?.consented]);
+
+  // 3c. Load PI's existing rolling daily backup snapshots once on workspace open
+  useEffect(() => {
+    if (!piUser || !piProfile?.consented) {
+      setBackups([]);
+      setBackupsLoading(false);
+      setBackupsReady(false);
+      lastBackupHashRef.current = '';
+      return;
+    }
+    let cancelled = false;
+    setBackupsLoading(true);
+    setBackupsReady(false);
+
+    fetchPIBackups(piUser.uid)
+      .then((list) => {
+        if (!cancelled) {
+          setBackups(list);
+          backupsRef.current = list;
+          lastBackupHashRef.current = list[0]?.contentHash ?? '';
+          setBackupsReady(true);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          console.error('Failed to load daily backup snapshots:', err);
+          setBackupsReady(true);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setBackupsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [piUser, piProfile?.consented]);
+
+  // 3d. Debounced automatic daily snapshot (strictly outside onSnapshot; skips no-op writes)
+  useEffect(() => {
+    if (
+      !piUser ||
+      !piProfile?.consented ||
+      projectsLoading ||
+      !backupsReady ||
+      projects.length === 0
+    ) {
+      return;
+    }
+
+    const nextHash = computeProjectsContentHash(projects);
+    if (!nextHash || nextHash === lastBackupHashRef.current) {
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (cancelled || backupInFlightRef.current) return;
+      backupInFlightRef.current = true;
+      void savePIDailyBackupSnapshot(piUser.uid, projects, backupsRef.current)
+        .then((res) => {
+          if (!cancelled) {
+            setBackups(res.backups);
+            backupsRef.current = res.backups;
+            lastBackupHashRef.current = nextHash;
+          }
+        })
+        .catch((err) => {
+          console.error('Automatic daily snapshot failed:', err);
+        })
+        .finally(() => {
+          backupInFlightRef.current = false;
+        });
+    }, 2500);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [piUser, piProfile?.consented, projects, projectsLoading, backupsReady]);
 
   const handlePISignOut = async (forNewRegistration = false) => {
     try {
@@ -624,6 +724,70 @@ export default function App() {
       const detail = extractReadableFirestoreError(err);
       pushToast('error', t.toasts.csvMergeFailed, detail);
       return { ok: false, error: detail };
+    }
+  };
+
+  const handleManualBackupNow = async (): Promise<{
+    ok: boolean;
+    status?: 'created' | 'updated' | 'skipped' | 'empty';
+    error?: string;
+  }> => {
+    if (!piUser) return { ok: false, error: 'Not signed in.' };
+    if (projects.length === 0) {
+      pushToast('info', t.syncModal.toastBackupEmpty);
+      return { ok: true, status: 'empty' };
+    }
+    try {
+      const res = await savePIDailyBackupSnapshot(
+        piUser.uid,
+        projects,
+        backupsRef.current
+      );
+      setBackups(res.backups);
+      backupsRef.current = res.backups;
+      const hash = computeProjectsContentHash(projects);
+      if (hash) lastBackupHashRef.current = hash;
+
+      if (res.status === 'skipped') {
+        pushToast(
+          'info',
+          t.syncModal.toastBackupUpToDate,
+          t.syncModal.toastBackupUpToDateDesc
+        );
+      } else if (res.status === 'created' || res.status === 'updated') {
+        pushToast(
+          'success',
+          t.syncModal.toastBackupSaved,
+          t.syncModal.toastBackupSavedDesc(
+            res.snapshotDate ?? '',
+            projects.length
+          )
+        );
+      }
+      return { ok: true, status: res.status };
+    } catch (err) {
+      const detail = extractReadableFirestoreError(err);
+      pushToast('error', t.syncModal.toastBackupFailed, detail);
+      return { ok: false, error: detail };
+    }
+  };
+
+  const handleRefreshBackups = async (): Promise<void> => {
+    if (!piUser) return;
+    setBackupsLoading(true);
+    try {
+      const list = await fetchPIBackups(piUser.uid);
+      setBackups(list);
+      backupsRef.current = list;
+      lastBackupHashRef.current = list[0]?.contentHash ?? '';
+    } catch (err) {
+      pushToast(
+        'error',
+        t.syncModal.toastBackupFailed,
+        extractReadableFirestoreError(err)
+      );
+    } finally {
+      setBackupsLoading(false);
     }
   };
 
@@ -1006,10 +1170,14 @@ export default function App() {
         onNotify={pushToast}
       />
 
-      {/* CSV Backup & Workspace Data Modal */}
+      {/* Backups & Workspace Data Modal */}
       <SyncBackupModal
         isOpen={syncModalOpen}
         projects={projects}
+        backups={backups}
+        backupsLoading={backupsLoading}
+        onBackupNow={handleManualBackupNow}
+        onRefreshBackups={handleRefreshBackups}
         onMergeProjects={handleMergeCsvProjects}
         onLoadSampleData={handleLoadSampleProjects}
         onNotify={pushToast}

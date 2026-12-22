@@ -134,9 +134,13 @@ function downloadCsvFile(csvContent: string, filename: string): string {
   return filename;
 }
 
-export function triggerCsvDownload(projects: IRBProject[]): string {
+export function triggerCsvDownload(
+  projects: IRBProject[],
+  customDateLabel?: string
+): string {
   const csv = serializeProjectsToCsv(projects);
-  const filename = `irb-projects-backup-${formatLocalIsoDate(new Date())}.csv`;
+  const dateStamp = customDateLabel || formatLocalIsoDate(new Date());
+  const filename = `irb-projects-backup-${dateStamp}.csv`;
   return downloadCsvFile(csv, filename);
 }
 

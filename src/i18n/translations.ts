@@ -283,6 +283,25 @@ export interface Translations {
   syncModal: {
     title: string;
     subtitle: string;
+    autoBackupSectionTitle: string;
+    autoBackupSectionDesc: (maxCount: number) => string;
+    autoBackupStoredCount: (count: number, maxCount: number) => string;
+    backUpNow: string;
+    backingUp: string;
+    refreshSnapshots: string;
+    snapshotsLoading: string;
+    snapshotsEmpty: string;
+    snapshotsEmptyNoProjects: string;
+    snapshotProjectsCount: (count: number) => string;
+    snapshotLatestTag: string;
+    snapshotDownloadCsv: string;
+    toastBackupSaved: string;
+    toastBackupSavedDesc: (date: string, count: number) => string;
+    toastBackupUpToDate: string;
+    toastBackupUpToDateDesc: string;
+    toastBackupEmpty: string;
+    toastBackupFailed: string;
+    toastSnapshotCsvDownloaded: string;
     csvSectionTitle: string;
     csvSectionDesc: string;
     exportCsv: (count: number) => string;
@@ -743,9 +762,33 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     },
 
     syncModal: {
-      title: 'CSV Backup & Workspace Data',
+      title: 'Backups & Workspace Data',
       subtitle:
-        'Your IRB protocols are saved automatically to your private PI workspace. Export or import spreadsheet-ready CSV backups anytime.',
+        'Your IRB protocols are automatically backed up daily in your private cloud workspace, and you can export or import CSV files anytime.',
+      autoBackupSectionTitle: 'Automatic Daily Cloud Snapshots',
+      autoBackupSectionDesc: (maxCount) =>
+        `Automatically saves up to 1 snapshot per day when your projects change, keeping the latest ${maxCount} days and auto-removing older snapshots. Snapshots are download-only—to recover old data, download its CSV, review it, and import it below.`,
+      autoBackupStoredCount: (count, maxCount) => `${count} / ${maxCount} snapshots stored`,
+      backUpNow: 'Back Up Now',
+      backingUp: 'Backing up...',
+      refreshSnapshots: 'Refresh',
+      snapshotsLoading: 'Loading saved snapshots...',
+      snapshotsEmpty:
+        'No cloud snapshots yet. Click "Back Up Now" or make any project update to save today’s snapshot.',
+      snapshotsEmptyNoProjects:
+        'Add at least one IRB project to enable automatic daily cloud snapshots.',
+      snapshotProjectsCount: (count) => `${count} project${count === 1 ? '' : 's'}`,
+      snapshotLatestTag: 'Latest',
+      snapshotDownloadCsv: 'Download CSV',
+      toastBackupSaved: 'Cloud snapshot saved',
+      toastBackupSavedDesc: (date, count) =>
+        `Saved ${count} project(s) to daily snapshot ${date}.`,
+      toastBackupUpToDate: 'Backup already up to date',
+      toastBackupUpToDateDesc:
+        'No changes detected since your latest cloud snapshot.',
+      toastBackupEmpty: 'Add at least one project before creating a snapshot.',
+      toastBackupFailed: 'Could not save cloud snapshot',
+      toastSnapshotCsvDownloaded: 'Snapshot CSV downloaded',
       csvSectionTitle: 'CSV Export & Import Backup',
       csvSectionDesc:
         'Download all protocols, categories, expiration dates, and monthly (6M–1M) / weekly (4W–1W) reminder statuses as a spreadsheet-ready CSV file, or import a CSV backup.',
@@ -1223,9 +1266,32 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     },
 
     syncModal: {
-      title: 'CSV 備份與工作區資料',
+      title: '自動備份、CSV 與工作區資料',
       subtitle:
-        '您的 IRB 計畫已自動儲存在個人專屬雲端工作區，亦可隨時匯出或匯入 CSV 備份檔案。',
+        '系統會每日自動於您的專屬雲端建立備份快照，您也可隨時匯出或匯入 CSV 備份檔案。',
+      autoBackupSectionTitle: '每日自動雲端備份快照',
+      autoBackupSectionDesc: (maxCount) =>
+        `計畫資料有異動時，每日自動儲存 1 份快照，最多保留最近 ${maxCount} 天並自動清理較舊紀錄。為避免誤按覆蓋現有資料，快照僅供下載 CSV，如需復原請下載檢視後再透過下方「匯入 CSV 檔案」匯入。`,
+      autoBackupStoredCount: (count, maxCount) => `已保存 ${count} / ${maxCount} 份快照`,
+      backUpNow: '立即備份',
+      backingUp: '備份中...',
+      refreshSnapshots: '重新整理',
+      snapshotsLoading: '正在載入備份快照...',
+      snapshotsEmpty:
+        '目前尚無雲端快照。點選「立即備份」或編輯任何計畫，系統即會自動保存今日快照。',
+      snapshotsEmptyNoProjects:
+        '請先新增至少 1 筆 IRB 計畫，系統將自動啟用每日雲端快照備份。',
+      snapshotProjectsCount: (count) => `${count} 筆計畫`,
+      snapshotLatestTag: '最新',
+      snapshotDownloadCsv: '下載 CSV',
+      toastBackupSaved: '已建立雲端備份快照',
+      toastBackupSavedDesc: (date, count) =>
+        `已將 ${count} 筆計畫儲存至 ${date} 每日快照。`,
+      toastBackupUpToDate: '備份已是最新狀態',
+      toastBackupUpToDateDesc: '自上次雲端快照後資料無異動，無需重複備份。',
+      toastBackupEmpty: '請先新增至少 1 筆計畫後再進行備份。',
+      toastBackupFailed: '無法儲存雲端備份快照',
+      toastSnapshotCsvDownloaded: '已下載歷史快照 CSV',
       csvSectionTitle: 'CSV 匯出與匯入備份',
       csvSectionDesc:
         '可將所有計畫名稱、計畫類別、到期日及 6～1 個月／4～1 週提醒狀態匯出為 Excel／Google 試算表相容的 CSV 檔案，或匯入既有 CSV 備份。',

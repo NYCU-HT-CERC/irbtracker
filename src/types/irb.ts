@@ -94,3 +94,14 @@ export interface AdminCreatedAccountRecord {
   createdBy: string;
   createdAt: string;
 }
+
+export interface PortfolioBackupRecord {
+  id: string; // YYYY-MM-DD
+  snapshotDate: string; // YYYY-MM-DD
+  projectCount: number;
+  contentHash: string;
+  projects: IRBProject[];
+  createdAt: string;
+  updatedAt: string;
+}
+

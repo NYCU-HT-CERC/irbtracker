@@ -132,6 +132,30 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidPortfolioBackup(data, userId, backupId) {
+      return data.keys().hasAll([
+          'ownerId', 'snapshotDate', 'projectCount', 'contentHash',
+          'projects', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'snapshotDate', 'projectCount', 'contentHash',
+          'projects', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.snapshotDate is string && data.snapshotDate.size() == 10
+        && data.snapshotDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.snapshotDate == backupId
+        && data.projectCount is int && data.projectCount >= 1 && data.projectCount <= 300
+        && data.contentHash is string && data.contentHash.size() >= 1 && data.contentHash.size() <= 64
+        && data.projects is list
+        && data.projects.size() >= 1 && data.projects.size() <= 300
+        && data.projects.size() == data.projectCount
+        && data.projects[0] is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidAdminCreatedAccount(data, accountId) {
       return data.keys().hasAll([
           'uid', 'username', 'authEmail', 'piName', 'piEmail',
@@ -316,6 +340,45 @@ service cloud.firestore {
         allow delete: if isOwner(userId)
           && isValidId(userId)
           && isValidId(statusId)
+          && resource.data.ownerId == request.auth.uid;
+      }
+
+      // --- Subcollection: Automatic Rolling Daily Portfolio Snapshots per PI ---
+      match /backups/{backupId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(backupId)
+          && (resource == null || resource.data.ownerId == request.auth.uid);
+
+        allow list: if isOwner(userId)
+          && isValidId(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(backupId)
+          && isValidPortfolioBackup(request.resource.data, userId, backupId)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time
+          && hasActiveParentPIProfile(userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(backupId)
+          && isValidPortfolioBackup(request.resource.data, userId, backupId)
+          && resource.data.ownerId == request.auth.uid
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.snapshotDate == resource.data.snapshotDate
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+          && hasActiveParentPIProfile(userId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'projectCount', 'contentHash', 'projects', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(backupId)
           && resource.data.ownerId == request.auth.uid;
       }
     }
