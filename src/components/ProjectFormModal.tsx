@@ -18,6 +18,7 @@ import {
   formatShortTimestamp,
   inferNameFromEmail,
   MILESTONE_ORDER,
+  normalizeIRBStatus,
 } from '../utils/irbHelpers';
 import { useLanguage } from '../i18n/LanguageContext';
 
@@ -315,9 +316,11 @@ export function ProjectFormModal({
       setStatusError(t.projectForm.errStatusEmpty);
       return;
     }
+    const canonical = normalizeIRBStatus(cleaned);
     const alreadyExists = availableStatuses.some(
       (st) =>
         st.trim().toLowerCase() === cleaned.toLowerCase() ||
+        st.trim().toLowerCase() === canonical.toLowerCase() ||
         formatIRBStatus(st, language).trim().toLowerCase() === cleaned.toLowerCase()
     );
     if (alreadyExists) {

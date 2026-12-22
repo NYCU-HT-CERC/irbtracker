@@ -449,6 +449,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       Amending: 'Amending',
       Preparation: 'Preparation',
       Withdrawal: 'Withdrawal',
+      Terminate: 'Terminate',
     },
     roleLabels: {
       PI: 'PI',
@@ -823,7 +824,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         { column: 'protocolCode', required: false, format: 'e.g. PRJ-0001 (auto-generated if blank)' },
         { column: 'title', required: true, format: 'Project name / study title' },
         { column: 'projectCategory', required: false, format: '觀察性研究 | 新醫療器材 | 其他 (or custom)' },
-        { column: 'status', required: false, format: 'Approved / Active | Under Review | Amending | Preparation | Withdrawal (or custom)' },
+        { column: 'status', required: false, format: 'Approved / Active | Under Review | Amending | Preparation | Withdrawal | Terminate (or custom)' },
         { column: 'piRole', required: false, format: 'PI | Co-PI' },
         { column: 'responsibleName', required: false, format: 'Assistant name' },
         { column: 'responsibleEmail', required: false, format: 'Assistant email for 6M–1M and 4W–1W reminders' },
@@ -964,6 +965,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       Amending: '修正中',
       Preparation: '準備送審',
       Withdrawal: '撤案',
+      Terminate: '結案',
     },
     roleLabels: {
       PI: '計畫主持人 (PI)',
@@ -1326,7 +1328,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         { column: 'protocolCode', required: false, format: '例如 PRJ-0001（留空將自動產生）' },
         { column: 'title', required: true, format: '研究計畫名稱' },
         { column: 'projectCategory', required: false, format: '觀察性研究 | 新醫療器材 | 其他（或自訂類別）' },
-        { column: 'status', required: false, format: 'Approved / Active | Under Review | Amending | Preparation | Withdrawal（或自訂狀態）' },
+        { column: 'status', required: false, format: 'Approved / Active | Under Review | Amending | Preparation | Withdrawal | Terminate（或自訂狀態）' },
         { column: 'piRole', required: false, format: 'PI | Co-PI' },
         { column: 'responsibleName', required: false, format: '助理姓名' },
         { column: 'responsibleEmail', required: false, format: '6～1 個月／4～1 週續審提醒信箱' },

@@ -45,6 +45,7 @@ export const DEFAULT_IRB_STATUSES = [
   'Amending',
   'Preparation',
   'Withdrawal',
+  'Terminate',
 ] as const;
 
 const STATUS_ZH_MAP: Record<string, string> = {
@@ -53,6 +54,7 @@ const STATUS_ZH_MAP: Record<string, string> = {
   Amending: '修正中',
   Preparation: '準備送審',
   Withdrawal: '撤案',
+  Terminate: '結案',
 };
 
 const STATUS_EXACT_MAP: Record<string, string> = {
@@ -72,9 +74,15 @@ const STATUS_EXACT_MAP: Record<string, string> = {
   'in preparation': 'Preparation',
   準備送審: 'Preparation',
   withdrawal: 'Withdrawal',
+  withdrawl: 'Withdrawal',
   withdrawn: 'Withdrawal',
   撤案: 'Withdrawal',
   撤回: 'Withdrawal',
+  terminate: 'Terminate',
+  terminated: 'Terminate',
+  closed: 'Terminate',
+  結案: 'Terminate',
+  已結案: 'Terminate',
 };
 
 export function normalizeIRBStatus(raw: unknown): string {
@@ -91,10 +99,11 @@ export function formatIRBStatus(
 ): string {
   const cleaned = (status ?? '').trim();
   if (!cleaned) return '';
-  if (language === 'zh-TW' && STATUS_ZH_MAP[cleaned]) {
-    return STATUS_ZH_MAP[cleaned];
+  const canonical = normalizeIRBStatus(cleaned);
+  if (language === 'zh-TW' && STATUS_ZH_MAP[canonical]) {
+    return STATUS_ZH_MAP[canonical];
   }
-  return cleaned;
+  return canonical;
 }
 
 export function formatProjectCategory(
@@ -431,6 +440,7 @@ export function sortProjectsByExpiration(
     Amending: 2,
     Preparation: 3,
     Withdrawal: 4,
+    Terminate: 5,
   };
 
   return [...projects].sort((a, b) => {
@@ -450,7 +460,7 @@ export function sortProjectsByExpiration(
     if (!aDate && bDate) return 1;
 
     const statusDiff =
-      (statusWeight[a.status] ?? 5) - (statusWeight[b.status] ?? 5);
+      (statusWeight[a.status] ?? 6) - (statusWeight[b.status] ?? 6);
     if (statusDiff !== 0) return statusDiff;
     return a.title.localeCompare(b.title);
   });

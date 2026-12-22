@@ -33,6 +33,7 @@ import {
   generateNextProtocolCode,
   getDaysRemaining,
   isExpiringWithinDays,
+  normalizeIRBStatus,
   sortProjectsByExpiration,
 } from './utils/irbHelpers';
 import {
@@ -489,8 +490,9 @@ export default function App() {
     const seen = new Set<string>();
     const ordered: string[] = [];
     const addUnique = (name: string) => {
-      const cleaned = name.trim();
-      if (!cleaned) return;
+      const trimmed = name.trim();
+      if (!trimmed) return;
+      const cleaned = normalizeIRBStatus(trimmed);
       const key = cleaned.toLowerCase();
       if (!seen.has(key)) {
         seen.add(key);
@@ -513,6 +515,7 @@ export default function App() {
       'Amending',
       'Approved / Active',
       'Withdrawal',
+      'Terminate',
     ];
     const extras = availableStatuses.filter(
       (st) => !preferredBuiltInOrder.includes(st)

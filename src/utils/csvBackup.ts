@@ -48,7 +48,7 @@ export const CSV_COLUMN_REFERENCE: Array<{
   { column: 'protocolCode', required: false, format: 'e.g. PRJ-0001 (auto-generated if blank)' },
   { column: 'title', required: true, format: 'Project name / study title' },
   { column: 'projectCategory', required: false, format: '觀察性研究 | 新醫療器材 | 其他 (or custom category)' },
-  { column: 'status', required: false, format: 'Approved / Active | Under Review | Amending | Preparation | Withdrawal (or custom)' },
+  { column: 'status', required: false, format: 'Approved / Active | Under Review | Amending | Preparation | Withdrawal | Terminate (or custom)' },
   { column: 'piRole', required: false, format: 'PI | Co-PI' },
   { column: 'responsibleName', required: false, format: 'Assistant name' },
   { column: 'responsibleEmail', required: false, format: 'Assistant email for 6M–1M & 4W–1W reminders' },

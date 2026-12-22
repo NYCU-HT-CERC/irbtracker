@@ -3,7 +3,8 @@ export type BuiltInIRBStatus =
   | 'Under Review'
   | 'Amending'
   | 'Preparation'
-  | 'Withdrawal';
+  | 'Withdrawal'
+  | 'Terminate';
 
 export type IRBStatus = string;
 

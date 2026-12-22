@@ -178,6 +178,8 @@ export function ProjectTable({
                   ? 'text-slate-700 bg-slate-100'
                   : project.status === 'Withdrawal'
                   ? 'text-rose-700 bg-rose-50/90'
+                  : project.status === 'Terminate'
+                  ? 'text-slate-600 bg-slate-200/75'
                   : 'text-indigo-700 bg-indigo-50/90';
 
               const renderMilestoneChip = (milestone: ReminderMilestone) => {
